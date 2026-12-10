@@ -1,0 +1,29 @@
+LICENCIAS
+
+Mi fondo
+- El código de Mi fondo es libre: licencia MIT (ver LICENSE en el repositorio).
+
+Incluido en este programa
+- Letras Inter, Barlow Condensed, Bebas Neue, Nunito y Source Serif 4: SIL Open Font
+  License 1.1. Se pueden compartir; el texto de cada una está en la carpeta "fuentes".
+- Fondos incluidos (Licencia de Pexels: uso libre, también comercial; no se pueden
+  vender tal cual ni subir a otras páginas de fotos o fondos). Gracias a sus autores:
+    Estrellas sobre los Dolomitas  Marek Piwnicki          https://www.pexels.com/photo/13328047/
+    Montaña de noche               eberhard grossgasteiger https://www.pexels.com/photo/3389618/
+    Nueva York de noche            G Tan                   https://www.pexels.com/photo/4664063/
+    Atardecer en Tanzania          Nancy Yu                https://www.pexels.com/photo/6480227/
+    Leopardo                       Adrian Roberts          https://www.pexels.com/photo/7351036/
+    Deportivo negro                Jae Park                https://www.pexels.com/photo/8664298/
+  Licencia de Pexels: https://www.pexels.com/license/
+- Porsche negro: imagen creada con inteligencia artificial (Google Gemini) por el autor
+  de Mi fondo.
+
+Se descarga de sus páginas oficiales (no va dentro del instalador)
+- Lively Wallpaper, GPL-3.0: https://github.com/rocksdanister/lively
+- Muelle, MIT (opcional): https://github.com/crafter-station/Muelle
+- Modelo BiRefNet, MIT (opcional): https://github.com/ZhengPeng7/BiRefNet
+- Modelo skyseg, MIT (opcional): https://huggingface.co/JianyuanWang/skyseg
+- NumPy, Pillow, OpenCV y ONNX Runtime (opcional): licencias libres, desde https://pypi.org
+
+Datos del clima y búsqueda de ciudades: Open-Meteo.com (CC BY 4.0, gratis para uso no
+comercial). Nombres de ciudades: GeoNames (CC BY 4.0).

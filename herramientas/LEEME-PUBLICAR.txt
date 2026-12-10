@@ -1,0 +1,64 @@
+CÓMO PUBLICAR MI FONDO EN GITHUB
+================================
+
+A. LO QUE SE HACE UNA SOLA VEZ
+------------------------------
+1. Instalar Git y GitHub CLI (gratis, de sus páginas oficiales).
+   Abre "Terminal" (menú Inicio) y escribe, una línea cada vez:
+       winget install --id Git.Git -e
+       winget install --id GitHub.cli -e
+   Si Windows pide permiso, pulsa Sí. Después CIERRA la Terminal y ábrela otra vez.
+
+2. Iniciar sesión en GitHub:
+       gh auth login
+   Contesta así (con las flechas y Enter):
+       - GitHub.com
+       - HTTPS
+       - Authenticate Git with your GitHub credentials? -> Yes
+       - Login with a web browser
+   Copia el código de 8 letras que sale, pulsa Enter, pégalo en la página que se
+   abre y pulsa "Authorize". Vuelve a la Terminal: dice "Logged in as ...".
+
+3. Activar la verificación en dos pasos (2FA) en GitHub (muy recomendable: protege
+   tu cuenta aunque alguien sepa tu contraseña):
+   a) Instala en tu teléfono una app de códigos: "Google Authenticator" o
+      "Microsoft Authenticator".
+   b) En github.com: tu foto (arriba a la derecha) > Settings > Password and
+      authentication > "Enable two-factor authentication".
+   c) Elige "Authenticator app", escanea el código QR con la app del teléfono
+      y escribe el número de 6 cifras que te muestra.
+   d) GitHub te da unos "recovery codes": DESCÁRGALOS y guárdalos en un USB o
+      imprímelos. Sirven para entrar si pierdes el teléfono.
+   e) Desde ese momento, al entrar en GitHub te pedirá también el número de la app.
+
+4. Copia de seguridad de la llave de firma: copia la carpeta
+       Documentos\Mi fondo - LLAVE DE FIRMA (no compartir)
+   a un USB y guárdalo. Sin esa llave no se pueden publicar actualizaciones que
+   las laptops acepten solas. NUNCA la subas a internet.
+
+
+B. CADA VEZ QUE QUIERAS PUBLICAR UNA VERSIÓN NUEVA
+---------------------------------------------------
+1. Abre "Terminal" y escribe (cambia el número y el texto):
+       cd "$HOME\Documents\Paquete mi-fondo"
+       powershell -ExecutionPolicy Bypass -File herramientas\publicar.ps1 -Version 2.0.2 -Notas "Arreglos del clima"
+   El número tiene que ser MAYOR que el anterior (2.0.1 -> 2.0.2 -> 2.1.0 ...).
+2. El script, solo:
+   - revisa que no haya datos personales (si encuentra algo, se detiene y te dice dónde),
+   - compila y FIRMA el instalador,
+   - sube el código y crea la versión en GitHub con el instalador y su firma.
+3. Las laptops con Mi fondo verán el aviso en menos de un día, o al pulsar
+   "Buscar actualizaciones" en el icono de Mi fondo. Nunca se actualizan sin que
+   la persona pulse "Actualizar".
+
+
+C. SI ALGO FALLA
+----------------
+- "Falta git" o "Falta gh": repite el paso A.1 y abre una Terminal nueva.
+- "No has iniciado sesión": repite el paso A.2.
+- "La revisión de privacidad encontró algo": abre el archivo que dice y quita ese
+  dato. La lista de palabras que se buscan está en
+  Documentos\Mi fondo - LLAVE DE FIRMA (no compartir)\palabras-privadas.txt
+- Para comprobar sin publicar nada:
+       powershell -ExecutionPolicy Bypass -File herramientas\compilar.ps1
+  (crea salida\Instalar-Mi-fondo.exe firmado).

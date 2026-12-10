@@ -1,0 +1,13 @@
+# Lo de cada persona y lo que se genera al compilar: nunca va al repositorio
+mi-fondo/datos/
+salida/
+*.onnx
+mi-fondo/recortador/entorno/
+mi-fondo/recortador/listo.txt
+__pycache__/
+mi-fondo/sistema/instalacion.json
+*.log
+# Por si acaso: la llave de firma vive fuera de esta carpeta
+llave-privada*
+*.pfx
+*.pem

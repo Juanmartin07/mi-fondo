@@ -1,0 +1,137 @@
+﻿MI FONDO - GUÍA RÁPIDA
+======================
+
+Un fondo de pantalla interactivo para Windows 10 y 11: reloj con profundidad,
+clima, música, calendario, batería, fotos, tus apps y un centro de control.
+No hace falta abrir carpetas ni tocar archivos: todo se hace desde el fondo
+y desde el icono de Mi fondo, junto al reloj de Windows.
+
+
+1. CÓMO INSTALARLO
+------------------
+1. Doble clic en "Instalar-Mi-fondo.exe".
+2. Si sale una ventana azul que dice "Windows protegió su PC":
+      a) clic en "Más información"
+      b) clic en "Ejecutar de todas formas"
+   Sale porque el instalador es casero y no tiene una firma de pago.
+   Hazlo solo si lo descargaste de la página oficial de Mi fondo en GitHub
+   o te lo pasó directamente alguien de confianza.
+3. Pulsa Siguiente, escribe tu ciudad, pulsa Buscar y elígela en la lista.
+   (Si ya tenías Mi fondo con ciudad, no la vuelve a preguntar.)
+4. Marca las casillas que quieras y pulsa Instalar.
+5. Si no tienes Lively Wallpaper (gratis), se descarga solo: son 208 MB.
+   Si Windows pide permiso durante la instalación, pulsa Sí.
+6. Pulsa Finalizar. El fondo se abrirá solo cada vez que enciendas la laptop.
+
+Si ya tenías una versión anterior, se pasan solos tus fotos, fondos, posiciones
+y ajustes. La carpeta anterior no se borra: cuando veas que todo está bien,
+puedes borrarla tú.
+
+No hace falta comprar nada en la Microsoft Store.
+
+
+2. EL ICONO DE MI FONDO (junto al reloj de Windows)
+---------------------------------------------------
+Clic derecho (o clic) en el icono para ver el menú:
+- Ajustes: todos los ajustes del fondo, con botones.
+- Agregar fotos: elige fotos de tu laptop para el widget de foto.
+- Recargar fondo: por si algo se ve raro.
+- Buscar actualizaciones: mira si hay una versión nueva.
+- Ayuda: abre esta guía.
+- Salir: cierra Mi fondo (el fondo se sigue viendo, pero la música, las apps,
+  las fotos y el centro de control no funcionan hasta que lo abras otra vez).
+Si cerraste el icono, busca "Mi fondo" en el menú Inicio.
+
+
+3. CÓMO USARLO
+--------------
+- Botones pequeños de la esquina:
+    el de las barritas abre el CENTRO DE CONTROL (Wi-Fi, Bluetooth, modo avión,
+    brillo, volumen, música, calculadora, cámara... y apagar);
+    el de los cuadros cambia entre el reloj gigante y los widgets;
+    el lápiz entra en el modo edición.
+- Clic en un ícono: abre la app.
+- Música: pon algo en Spotify, YouTube... y usa los botones del widget.
+- Clic en el widget de foto: elige una foto. Con "+ Agregar foto" eliges
+  fotos de tu laptop (también las HEIC del iPhone, si Windows sabe leerlas).
+
+
+4. CENTRO DE CONTROL
+--------------------
+- Azul = encendido, gris = apagado. Se cierra con Esc o con un clic fuera.
+- Brillo y volumen: arrastra la barra o haz clic a la altura que quieras.
+  El ícono de abajo del volumen lo silencia.
+- "No molestar" y "Ahorro de batería" abren el panel de Windows, porque Windows
+  no deja cambiarlos desde otro programa.
+- El botón de apagar (arriba) tiene Suspender, Reiniciar y Apagar. Siempre
+  pregunta antes.
+- El lápiz del centro de control sirve para quitar, añadir y ordenar botones.
+
+
+5. MODO EDICIÓN (el lápiz)
+--------------------------
+1. Pulsa el lápiz de la esquina (o mantén presionado un widget o la hora).
+2. Arrastra los widgets para moverlos. Tira de la esquina para cambiar
+   el tamaño.
+3. "Estilo": letra, color y vidrio de la hora.
+4. "Cambiar fondo": elige otra foto de fondo. Con "+ Agregar foto" añades
+   las tuyas.
+5. Tus apps:
+   - "+ Agregar app": sale la lista de las apps de tu menú Inicio. Busca
+     escribiendo (o con las letras de la pantalla) y haz clic en la que quieras.
+   - El "–" de la esquina de un ícono lo quita de ahí (no desinstala la app).
+   - Arrastra los íconos para cambiarlos de orden.
+6. "Ajustes": abre todos los ajustes.
+7. Pulsa "Listo" para guardar.
+"Restablecer" deja todo como al principio. En los widgets, también las apps.
+
+
+6. EFECTO DE PROFUNDIDAD EN TUS FONDOS
+--------------------------------------
+Los fondos incluidos ya lo tienen (la hora por detrás de la montaña, del
+auto...). Para que lo tengan también los que añadas tú:
+Ajustes > Profundidad > "Preparar ahora" (una sola vez, descarga unos 500 MB).
+Necesita Python, que es gratis: si falta, Ajustes te dice cómo instalarlo.
+Las fotos se recortan en tu laptop: no se suben a ningún sitio.
+
+
+7. ACTUALIZACIONES
+------------------
+Mi fondo mira una vez al día si hay una versión nueva. Si la hay, sale un
+aviso en el escritorio con "Actualizar" y "Más tarde". NUNCA se actualiza sin
+que pulses "Actualizar". Solo descarga de la página oficial de Mi fondo en
+GitHub y comprueba la firma del archivo antes de instalarlo.
+Tus fotos, fondos, posiciones y ajustes se conservan.
+
+
+8. SI ALGO FALLA
+----------------
+- No se ve el fondo: abre "Lively Wallpaper" en el menú Inicio y haz clic en
+  "Mi fondo interactivo". Si se queda en negro, instala "WebView2 Runtime" de
+  Microsoft: https://developer.microsoft.com/microsoft-edge/webview2/
+- No funcionan la música, las apps, las fotos o el centro de control: busca
+  "Mi fondo" en el menú Inicio y ábrelo.
+- El fondo no responde al mouse o no puedes escribir en Ajustes: en Lively,
+  Configuración > Fondo de pantalla > Entrada, elige "Mouse y teclado".
+- El clima está mal o quieres otra ciudad: icono de Mi fondo > Ajustes >
+  Clima y frase.
+- Quieres ver los íconos del escritorio: clic derecho en el escritorio >
+  Ver > Mostrar iconos del escritorio.
+- Nada de eso sirve: reinicia la laptop, o instala otra vez encima
+  (no se pierden tus cambios).
+- Si vas a pedir ayuda, envía el archivo "mi-fondo-instalacion.log": escribe
+  %TEMP% en la barra del Explorador de archivos y lo verás ahí.
+
+
+9. CÓMO QUITARLO
+----------------
+Configuración de Windows > Aplicaciones > Mi fondo > Desinstalar.
+Vuelve tu fondo anterior y los íconos del escritorio, y te pregunta si quitas
+también Lively y Muelle (solo si los instaló este instalador) y tus fotos y
+ajustes (por defecto se guardan).
+
+
+10. LICENCIAS
+-------------
+Están en "Licencias.txt", en la carpeta del programa. Los fondos incluidos son
+de Pexels (licencia libre, con el nombre de cada autor) y uno hecho con IA.

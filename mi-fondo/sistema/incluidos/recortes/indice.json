@@ -1,0 +1,44 @@
+{
+    "Atardecer en Tanzania.jpg":  {
+                                      "huella":  "288198-1796835600",
+                                      "objeto":  true,
+                                      "paisaje":  true,
+                                      "auto":  "paisaje"
+                                  },
+    "Deportivo negro.jpg":  {
+                                "huella":  "400558-1796835600",
+                                "objeto":  true,
+                                "paisaje":  false,
+                                "auto":  "objeto"
+                            },
+    "Estrellas sobre los Dolomitas.jpg":  {
+                                              "huella":  "756235-1796835600",
+                                              "objeto":  true,
+                                              "paisaje":  true,
+                                              "auto":  "paisaje"
+                                          },
+    "Leopardo.jpg":  {
+                         "huella":  "676709-1796835600",
+                         "objeto":  true,
+                         "paisaje":  false,
+                         "auto":  "objeto"
+                     },
+    "Montaña de noche.jpg":  {
+                                 "huella":  "644278-1796835600",
+                                 "objeto":  true,
+                                 "paisaje":  true,
+                                 "auto":  "paisaje"
+                             },
+    "Nueva York de noche.jpg":  {
+                                    "huella":  "574520-1796835600",
+                                    "objeto":  false,
+                                    "paisaje":  true,
+                                    "auto":  "paisaje"
+                                },
+    "Porsche negro.jpg":  {
+                              "huella":  "371721-1796835600",
+                              "objeto":  true,
+                              "paisaje":  true,
+                              "auto":  "objeto"
+                          }
+}
