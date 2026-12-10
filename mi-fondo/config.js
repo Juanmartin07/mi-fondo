@@ -243,6 +243,26 @@ const CONFIG = {
     botonSalida: true,          // el ícono para elegir bocinas o audífonos
   },
 
+  // ---------- VIDRIO (Ajustes > Vidrio) ----------
+  // 0 = como viene. Transparencia: -1 muy transparente ... 1 muy opaco. Desenfoque: -1 nada ... 1 mucho.
+  vidrio: {
+    transparencia: 0,
+    desenfoque: 0,
+    separado: false,            // true = cada parte suma o resta a lo general
+    hora: { transparencia: 0, desenfoque: 0 },     // solo con el estilo "Vidrio" de la hora
+    widgets: { transparencia: 0, desenfoque: 0 },
+    musica: { transparencia: 0, desenfoque: 0 },
+    centro: { transparencia: 0, desenfoque: 0 },
+    avisos: { transparencia: 0, desenfoque: 0 },
+  },
+
+  // ---------- AVISOS ARRIBA (como en el iPhone) ----------
+  // Las notificaciones de Windows salen arriba en el centro. Se activa en Ajustes > Avisos.
+  avisos: {
+    activo: false,              // viene apagado: cada persona decide
+    segundos: 5,                // cuánto se queda cada aviso
+  },
+
   // ---------- ESPACIO PARA EL DOCK ----------
   // Franja de abajo donde nunca se ponen widgets, en % del alto.
   // Si no caben, los widgets se encogen solos.

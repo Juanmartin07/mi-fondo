@@ -61,8 +61,10 @@ Si cerraste el icono, busca "Mi fondo" en el menú Inicio.
 - Azul = encendido, gris = apagado. Se cierra con Esc o con un clic fuera.
 - Brillo y volumen: arrastra la barra o haz clic a la altura que quieras.
   El ícono de abajo del volumen lo silencia.
-- "No molestar" y "Ahorro de batería" abren el panel de Windows, porque Windows
-  no deja cambiarlos desde otro programa.
+- "No molestar" lo activa y desactiva de verdad (morado = activado). Si en
+  alguna laptop no se puede, abre la página de Configuración de "No molestar".
+- "Ahorro de batería" abre el panel de Windows, porque Windows no deja
+  cambiarlo desde otro programa.
 - El botón de apagar (arriba) tiene Suspender, Reiniciar y Apagar. Siempre
   pregunta antes.
 - El lápiz del centro de control sirve para quitar, añadir y ordenar botones.
@@ -83,6 +85,36 @@ Si cerraste el icono, busca "Mi fondo" en el menú Inicio.
    - Arrastra los íconos para cambiarlos de orden.
 6. "Ajustes": abre todos los ajustes.
 7. Pulsa "Listo" para guardar.
+
+
+VIDRIO: QUÉ TAN TRANSPARENTE Y BORROSO SE VE
+--------------------------------------------
+Ajustes > Vidrio.
+- "Transparencia": a la izquierda, muy transparente; a la derecha, muy opaco.
+- "Desenfoque": cuánto se difumina el fondo que hay detrás.
+- El punto del medio ("Normal") es como viene.
+- Mientras mueves una barra, el panel se aparta y ves el cambio en vivo.
+- "Ajustar cada parte por separado" muestra barras para la hora, los widgets,
+  el reproductor de música, el centro de control y los avisos de arriba.
+  Se suman a las generales.
+- "Restablecer el vidrio" lo deja como viene. Pulsa "Guardar" para quedarte con los cambios.
+- Las letras llevan una sombra suave para que siempre se lean.
+
+AVISOS ARRIBA, COMO EN EL IPHONE (opcional)
+-------------------------------------------
+Ajustes > Avisos > "Avisos arriba". Viene apagado.
+- Las notificaciones de Windows (WhatsApp, correo, Chrome...) salen arriba en
+  el centro, aunque tengas ventanas abiertas, sin quitarte lo que estás haciendo.
+- Se van solas a los pocos segundos o deslizándolas hacia arriba. Con un clic
+  se abre la app (o el centro de notificaciones de Windows).
+- No salen con "No molestar", en pantalla completa, en juegos ni con la laptop
+  bloqueada.
+- Mientras está activado, Windows no muestra su aviso de abajo a la derecha
+  (para que no salgan dobles). El historial (Windows + N) sigue igual. Al
+  apagarlo, al cerrar Mi fondo o al desinstalarlo, todo vuelve a como estaba.
+- Las alarmas del Reloj, Enlace Móvil, Teams y los avisos del propio Windows
+  siguen saliendo como siempre, porque tienen botones (contestar, posponer).
+- Todo pasa en tu laptop: nada se envía a internet.
 "Restablecer" deja todo como al principio. En los widgets, también las apps.
 
 

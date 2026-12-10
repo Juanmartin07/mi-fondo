@@ -1153,4 +1153,58 @@ html, body {
 #aj-paginas { position: absolute; right: 2.2vh; bottom: 9vh; display: flex; flex-direction: column; gap: 0.8vh; z-index: 2; }
 #aj-paginas[hidden] { display: none; }
 #aj-paginas button { border: 0; color: #fff; font: inherit; font-size: 1.4vh; font-weight: 600; padding: 0.9vh 1.4vh; border-radius: 1.4vh; background: rgba(10, 132, 255, 0.92); box-shadow: 0 0.6vh 1.6vh rgba(0, 0, 0, 0.35); }
-#aj-paginas button:disabled { opacity: 0.3; }#aj-paginas { top: auto; right: auto; bottom: 1.5vh; left: calc(24vh + 50% - 12vh); translate: -50% 0; flex-direction: row; }
+#aj-paginas button:disabled { opacity: 0.3; }#aj-paginas { top: auto; right: auto; bottom: 1.5vh; left: calc(24vh + 50% - 12vh); translate: -50% 0; flex-direction: row; }.cc-ancho { border-radius: 2.6vh; }
+#centro .cc-ancho.activo { background: rgba(255, 255, 255, 0.92) !important; color: #1c1c1e !important; }
+#centro .cc-ancho.activo svg { background: #5e5ce6; color: #fff; }
+.cc-ancho.activo small { opacity: 0.7; }
+.cc-ancho.no-hay small { opacity: 0.5; }
+.cc-pieza.cc-enfoque:has(.activo) { background: none; }
+/* ---------- Vidrio (Ajustes > Vidrio) ----------
+   --va = cuánto queda del color del vidrio (1 = como viene), --vp = cuánto se acerca a sólido,
+   --vb = cuánto desenfoque (1 = como viene), --vs = sombra de las letras para que siempre se lean. */
+:root {
+  --va-widgets: 1; --vp-widgets: 0; --vb-widgets: 1; --vs-widgets: 0.22;
+  --va-musica: 1; --vp-musica: 0; --vb-musica: 1; --vs-musica: 0.22;
+  --va-centro: 1; --vp-centro: 0; --vb-centro: 1; --vs-centro: 0.22;
+}
+#widgets.vidrio section {
+  background: rgb(from var(--vidrio-color) r g b / calc(alpha * var(--va-widgets) + (1 - alpha) * var(--vp-widgets)));
+  backdrop-filter: blur(calc(var(--vidrio-desenfoque) * var(--vb-widgets))) saturate(1.4);
+}
+#tablero section, #t-iconos .cuadro {
+  background: rgb(from var(--t-vidrio) r g b / calc(alpha * var(--va-widgets) + (1 - alpha) * var(--vp-widgets)));
+  backdrop-filter: blur(calc(var(--t-desenfoque) * var(--vb-widgets))) saturate(1.5);
+}
+#musica.vidrio {
+  background: rgba(36, 36, 40, calc(0.3 * var(--va-musica) + 0.7 * var(--vp-musica)));
+  backdrop-filter: blur(calc(28px * var(--vb-musica))) saturate(1.4) brightness(max(0.3, calc(1 - 0.38 * var(--va-musica) - 0.3 * var(--vp-musica))));
+}
+#centro.abierto {
+  background: rgba(0, 0, 0, calc(0.28 * var(--va-centro) + 0.6 * var(--vp-centro)));
+  backdrop-filter: blur(calc(26px * var(--vb-centro))) saturate(1.5) brightness(calc(1 - 0.2 * var(--va-centro)));
+}
+.cc-pieza, .cc-conexiones { background: rgba(255, 255, 255, calc(0.12 * var(--va-centro) + 0.3 * var(--vp-centro))); }
+.cc-redondo { background: rgba(255, 255, 255, calc(0.16 * var(--va-centro) + 0.3 * var(--vp-centro))) !important; }
+/* Letras: una sombra suave del color contrario, para que se lean aunque el vidrio sea muy transparente */
+#widgets section, #tablero, #musica { --vs: var(--vs-widgets); text-shadow: 0 0.06em 0.45em rgb(from currentColor calc(255 - r) calc(255 - g) calc(255 - b) / var(--vs)); }
+#musica { --vs: var(--vs-musica); }
+#cc-panel { text-shadow: 0 0.06em 0.45em rgba(0, 0, 0, var(--vs-centro)); }
+
+/* Mientras se mueve una barra del vidrio, Ajustes se aparta para ver el fondo en vivo */
+#ajustes.viendo { background: transparent !important; backdrop-filter: none !important; }
+#ajustes.viendo #aj-ventana { background: transparent !important; box-shadow: none !important; backdrop-filter: none !important; }
+#ajustes.viendo #aj-ventana > *, #ajustes.viendo #aj-campos > * { opacity: 0; }
+#ajustes.viendo #aj-cuerpo, #ajustes.viendo #aj-campos { opacity: 1; }
+#ajustes.viendo #aj-cuerpo > :not(#aj-campos) { opacity: 0; }
+#ajustes.viendo #aj-campos > .moviendo { opacity: 1; background: rgba(28, 28, 30, 0.88); border-radius: 1.6vh; box-shadow: 0 1vh 3vh rgba(0, 0, 0, 0.4); }
+#ajustes.viendo ~ #centro, #ajustes.viendo + #centro { z-index: 60; }
+.aj-vidrio { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 1.2vh; width: 100%; }
+.aj-vidrio input { grid-column: 1; }
+.aj-vidrio output { grid-column: 2; min-width: 7ch; text-align: right; }
+.aj-vidrio .aj-extremos { grid-column: 1; display: flex; justify-content: space-between; font-size: 1.15vh; opacity: 0.55; margin-top: 0.3vh; }
+.aj-subtitulo { margin: 2.4vh 0 0.4vh; font-size: 1.5vh; font-weight: 700; opacity: 0.9; }
+.aj-subtitulo small { display: block; font-weight: 400; opacity: 0.6; font-size: 1.2vh; margin-top: 0.3vh; }
+.aj-boton-fila { margin-top: 2vh; }
+.aj-boton-fila button { border: 0; font: inherit; font-size: 1.45vh; color: #fff; background: rgba(255, 255, 255, 0.14); padding: 1vh 1.8vh; border-radius: 1.2vh; }
+#ajustes.viendo #aj-cuerpo { scrollbar-color: transparent transparent; }
+#ajustes #aj-ventana > *, #ajustes #aj-campos > *, #ajustes #aj-cuerpo > * { transition: opacity 0.15s; }

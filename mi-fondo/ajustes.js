@@ -105,9 +105,32 @@ const SECCIONES = [
     { r: "frase.texto", n: "Frase", t: "texto", largo: true },
     { r: "frase.autor", n: "Autor de la frase (opcional)", t: "texto" },
   ] },
+  { id: "vidrio", titulo: "Vidrio", nota: "El punto del medio es como se ve ahora. A la izquierda, más transparente o con menos desenfoque; a la derecha, más opaco o con más desenfoque. Mientras mueves una barra, este panel se aparta para que veas el cambio en vivo. Las letras llevan una sombra suave para que siempre se lean.", campos: camposVidrio() },
+  { id: "avisos", titulo: "Avisos", nota: "Las notificaciones de Windows (WhatsApp, correo…) salen arriba en el centro, como en el iPhone, aunque tengas ventanas abiertas. Se van solas o deslizándolas hacia arriba; con un clic se abre la app. No salen con «No molestar», en pantalla completa ni en juegos. Mientras esté activado, Windows no muestra su aviso de abajo a la derecha, pero el historial de notificaciones (Windows + N) sigue igual. Todo pasa en tu laptop: nada se envía a internet. Necesita que Mi fondo esté abierto (el ícono junto al reloj).", campos: [
+    { r: "avisos.activo", n: "Avisos arriba, como en el iPhone", t: "si" },
+    { r: "avisos.segundos", n: "Segundos que se queda cada aviso", t: "num", min: 2, max: 15, paso: 1 },
+  ] },
   { id: "profundidad", titulo: "Profundidad", campos: [{ r: "", t: "recortador" }] },
   { id: "acerca", titulo: "Actualizaciones", campos: [{ r: "", t: "acerca" }] },
 ];
+
+function camposVidrio() {
+  const separado = (b) => leer(b, "vidrio.separado") === true;
+  const barras = (raiz, nombre, parte, si) => [
+    { r: raiz + ".transparencia", n: nombre ? "Transparencia" : "Transparencia (todo)", t: "vidrio", izq: "Muy transparente", der: "Muy opaco", parte, si },
+    { r: raiz + ".desenfoque", n: nombre ? "Desenfoque" : "Desenfoque del fondo detrás (todo)", t: "vidrio", izq: "Poco", der: "Mucho", parte, si },
+  ];
+  const c = [...barras("vidrio", "", "general"), { r: "vidrio.separado", n: "Ajustar cada parte por separado (se suma a lo de arriba)", t: "si" }];
+  for (const [p, nombre, ayuda] of [
+    ["hora", "La hora", "Solo se nota con el estilo «Vidrio» de la hora (Ajustes > Reloj)."],
+    ["widgets", "Widgets", "Los del modo reloj y los de la cuadrícula."],
+    ["musica", "Reproductor de música", "Con el estilo «Vidrio» del reproductor."],
+    ["centro", "Centro de control", "Al mover estas barras se abre el centro de control para verlo."],
+    ["avisos", "Avisos de arriba", "Al mover estas barras sale un aviso de ejemplo arriba."],
+  ]) c.push({ t: "subtitulo", n: nombre, ayuda, si: separado }, ...barras("vidrio." + p, nombre, p, separado));
+  c.push({ t: "restablecerVidrio" });
+  return c;
+}
 
 const aj = { abierto: false, seccion: "general", base: null, borrador: null, cambiados: new Set() };
 
@@ -172,6 +195,7 @@ function abrirAjustes(seccion) {
 }
 function cerrarAjustes() {
   aj.abierto = false;
+  aplicarVidrio(CFG.vidrio);      // lo que se probó sin guardar, se deshace
   clearInterval(aj.esperaRecortador);
   $("ajustes").classList.remove("abierto");
   setTimeout(() => { if (!aj.abierto) $("ajustes").hidden = true; }, 220);
@@ -186,7 +210,7 @@ function pintarSeccion() {
   const campos = $("aj-campos");
   campos.innerHTML = "";
   clearInterval(aj.esperaRecortador);
-  for (const c of s.campos) campos.append(pintarCampo(c));
+  for (const c of s.campos) if (!c.si || c.si(aj.borrador)) campos.append(pintarCampo(c));
   $("aj-pie").hidden = s.id === "profundidad" || s.id === "acerca";
   $("aj-cuerpo").scrollTop = 0;
   requestAnimationFrame(pintarPaginas);
@@ -201,10 +225,11 @@ function pintarPaginas() {
 }
 
 // Arrastrar un deslizador: Lively manda los movimientos sin el botón marcado, así que se sigue a mano.
-function arrastrarRango(r) {
+function arrastrarRango(r, empezar, terminar) {
   r.addEventListener("mousedown", (e) => {
     if (e.button !== 0) return;
     e.preventDefault();
+    if (empezar) empezar();
     const poner = (ev) => {
       const caja = r.getBoundingClientRect();
       const f = Math.max(0, Math.min(1, (ev.clientX - caja.left) / caja.width));
@@ -212,7 +237,7 @@ function arrastrarRango(r) {
       r.value = Math.round((min + f * (max - min)) / paso) * paso;
       r.dispatchEvent(new Event("input"));
     };
-    const soltar = () => { removeEventListener("mousemove", poner); removeEventListener("mouseup", soltar); };
+    const soltar = () => { removeEventListener("mousemove", poner); removeEventListener("mouseup", soltar); if (terminar) terminar(); };
     addEventListener("mousemove", poner);
     addEventListener("mouseup", soltar);
     poner(e);
@@ -222,6 +247,45 @@ function arrastrarRango(r) {
 function cambiar(c, valor) {
   escribirEn(aj.borrador, c.r, valor);
   aj.cambiados.add(c.r);
+  if (c.r === "vidrio.separado") { aplicarVidrio(aj.borrador.vidrio); setTimeout(pintarSeccion, 0); }
+}
+
+/* ---------- Vidrio en vivo ---------- */
+function vidrioEnVivo(c) {
+  aplicarVidrio(aj.borrador.vidrio);
+  if (c.parte === "general" || c.parte === "avisos") avisoDePrueba();
+}
+// Un aviso de ejemplo arriba (lo muestra el ícono de Mi fondo) con el vidrio que se está probando.
+function avisoDePrueba() {
+  clearTimeout(avisoDePrueba.espera);
+  const ahora = performance.now();
+  if (ahora - (avisoDePrueba.ultimo || 0) < 150) { avisoDePrueba.espera = setTimeout(avisoDePrueba, 160); return; }
+  avisoDePrueba.ultimo = ahora;
+  const x = vidrioDe("avisos", aj.borrador.vidrio);
+  fetch(AYUDANTE + "avisos-prueba", {
+    method: "POST", body: JSON.stringify({ transparencia: x.t, desenfoque: x.d }), signal: AbortSignal.timeout(3000),
+  }).catch(() => {});
+}
+function empezarVistaVidrio(caja, c) {
+  document.body.classList.add("arrastrando");      // la hora de vidrio se dibuja más rápido mientras tanto
+  $("ajustes").classList.add("viendo");
+  const f = caja.closest(".aj-fila");
+  if (f) f.classList.add("moviendo");
+  if (c.parte === "centro" && $("centro").hidden) { aj.centroAbierto = true; abrirCentro(); }
+}
+function terminarVistaVidrio() {
+  document.body.classList.remove("arrastrando");
+  $("ajustes").classList.remove("viendo");
+  for (const f of document.querySelectorAll("#aj-campos .moviendo")) f.classList.remove("moviendo");
+  if (aj.centroAbierto) { aj.centroAbierto = false; cerrarCentro(); }
+  if (typeof pintarPronto === "function") pintarPronto();   // la hora otra vez con todo el detalle
+}
+function restablecerVidrio() {
+  aj.borrador.vidrio = copia(leer(aj.base, "vidrio"));
+  for (const s of SECCIONES) for (const c of s.campos) if (c.r && c.r.startsWith("vidrio.")) aj.cambiados.add(c.r);
+  aplicarVidrio(aj.borrador.vidrio);
+  pintarSeccion();
+  avisar("El vidrio volvió a como viene. Pulsa Guardar para dejarlo así.", 5);
 }
 
 function fila(c, control) {
@@ -312,6 +376,42 @@ function pintarCampo(c) {
         caja.append(r);
       }
       break;
+    }
+    case "vidrio": {
+      const r = document.createElement("input");
+      r.type = "range";
+      Object.assign(r, { min: -1, max: 1, step: 0.05 });
+      r.value = typeof valor === "number" ? valor : 0;
+      const muestra = document.createElement("output");
+      const ver = () => {
+        const v = Number(r.value);
+        muestra.textContent = Math.abs(v) < 0.001 ? "Normal" : (v > 0 ? "+" : "−") + Math.round(Math.abs(v) * 100) + " %";
+      };
+      const extremos = document.createElement("div");
+      extremos.className = "aj-extremos";
+      for (const t of [c.izq, c.der]) { const s = document.createElement("span"); s.textContent = t; extremos.append(s); }
+      r.addEventListener("input", () => { cambiar(c, Math.round(Number(r.value) * 100) / 100); ver(); vidrioEnVivo(c); });
+      arrastrarRango(r, () => empezarVistaVidrio(caja, c), terminarVistaVidrio);
+      ver();
+      caja.append(r, muestra, extremos);
+      break;
+    }
+    case "subtitulo": {
+      const h = document.createElement("div");
+      h.className = "aj-subtitulo";
+      h.textContent = c.n;
+      if (c.ayuda) { const s = document.createElement("small"); s.textContent = c.ayuda; h.append(s); }
+      return h;
+    }
+    case "restablecerVidrio": {
+      const d = document.createElement("div");
+      d.className = "aj-boton-fila";
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = "Restablecer el vidrio (como viene)";
+      b.addEventListener("click", restablecerVidrio);
+      d.append(b);
+      return d;
     }
     case "texto": {
       const t = document.createElement(c.largo ? "textarea" : "input");
@@ -500,6 +600,7 @@ function restablecerAjustes() {
   aj.borrador = copia(aj.base);
   aj.borrador.clima = clima;
   aj.restablecer = true;
+  aplicarVidrio(aj.borrador.vidrio);
   pintarSeccion();
   avisar("Listo. Pulsa Guardar para aplicarlo. (Tu ciudad, tus fotos y el orden del centro de control se mantienen.)", 6);
 }

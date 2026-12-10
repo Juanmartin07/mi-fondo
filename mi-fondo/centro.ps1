@@ -1,6 +1,6 @@
 # Centro de control: lo usa ayudante.ps1. Solo hace estas acciones, ninguna otra:
-#   wifi, bluetooth, avion, zona (compartir internet), brillo, volumen, silencio,
-#   abrir: calculadora, camara, reloj, enfoque, ahorro, proyectar, recortar,
+#   wifi, bluetooth, avion, zona (compartir internet), brillo, volumen, silencio, noMolestar,
+#   abrir: calculadora, camara, reloj, enfoque (Configuracion de No molestar), ahorro, proyectar, recortar,
 #   energia: suspender, reiniciar, apagar (solo con confirmo = "si").
 # Lo que Windows no deja cambiar desde fuera abre su panel de Windows.
 # Con la variable MIFONDO_PRUEBA = 1 las de energia solo se apuntan, no se hacen.
@@ -42,6 +42,25 @@ namespace MiFondo {
     [PreserveSig] int GetUIRadioInstances([MarshalAs(UnmanagedType.IUnknown)] out object lista);
     [PreserveSig] int GetSystemRadioState(out int encendidas, out int a, out int b);
     [PreserveSig] int SetSystemRadioState(int encendidas);
+  }
+  // "No molestar" de Windows: el mismo interruptor que hay en Configuracion > Notificaciones.
+  [ComImport, Guid("6bff4732-81ec-4ffb-ae67-b6c1bc29631f"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface IQuietHoursSettings {
+    [PreserveSig] int get_UserSelectedProfile([MarshalAs(UnmanagedType.LPWStr)] out string perfil);
+    [PreserveSig] int put_UserSelectedProfile([MarshalAs(UnmanagedType.LPWStr)] string perfil);
+  }
+  public static class NoMolestar {
+    const string LIBRE = "Microsoft.QuietHoursProfile.Unrestricted", PRIORIDAD = "Microsoft.QuietHoursProfile.PriorityOnly";
+    static IQuietHoursSettings Ajuste() { return (IQuietHoursSettings)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("f53321fa-34f8-4b7f-b9a3-361877cb94cf"))); }
+    // 1 = activado, 0 = desactivado, -1 = no se puede saber
+    public static int Leer() {
+      try { string p; if (Ajuste().get_UserSelectedProfile(out p) != 0 || string.IsNullOrEmpty(p)) return -1; return p == LIBRE ? 0 : 1; }
+      catch { return -1; }
+    }
+    public static bool Poner(bool activo) {
+      try { return Ajuste().put_UserSelectedProfile(activo ? PRIORIDAD : LIBRE) == 0 && Leer() == (activo ? 1 : 0); }
+      catch { return false; }
+    }
   }
   public static class Centro {
     static IAudioEndpointVolume Volumen() {
@@ -98,7 +117,7 @@ function Get-Zona {
 $brilloLeido = $null
 # Estado real de la laptop. null = esta laptop no lo tiene o no se puede saber.
 function Get-Centro {
-    $r = [ordered]@{ wifi = $null; red = ''; bluetooth = $null; avion = $null; zona = $null; brillo = $null; volumen = $null; silencio = $null; ahorro = $null; bateria = $null }
+    $r = [ordered]@{ wifi = $null; red = ''; bluetooth = $null; avion = $null; zona = $null; brillo = $null; volumen = $null; silencio = $null; ahorro = $null; bateria = $null; noMolestar = $null }
     try { $w = Get-Radio 'WiFi'; if ($w) { $r.wifi = [string]$w.State -eq 'On' } } catch { }
     try { $b = Get-Radio 'Bluetooth'; if ($b) { $r.bluetooth = [string]$b.State -eq 'On' } } catch { }
     try { $a = [MiFondo.Centro]::LeerAvion(); if ($a -ge 0) { $r.avion = $a -eq 1 } } catch { }
@@ -108,6 +127,7 @@ function Get-Centro {
         if ($p -and $p.IsWlanConnectionProfile) { $r.red = [string]$p.WlanConnectionProfileDetails.GetConnectedSsid() }
     } catch { }
     try { $r.brillo = [int](Get-CimInstance -Namespace root/wmi -ClassName WmiMonitorBrightness -ErrorAction Stop | Select-Object -First 1).CurrentBrightness } catch { }
+    try { $n = [MiFondo.NoMolestar]::Leer(); if ($n -ge 0) { $r.noMolestar = $n -eq 1 } } catch { }
     try { $r.volumen = [MiFondo.Centro]::LeerVolumen(); $r.silencio = [MiFondo.Centro]::LeerSilencio() } catch { }
     try {
         $r.ahorro = [string][Windows.System.Power.PowerManager]::EnergySaverStatus   # Disabled (enchufada), Off u On
@@ -180,6 +200,11 @@ function Invoke-Centro($texto) {
             if ($null -eq $v -or $v -lt 0 -or $v -gt 100) { return 400 }
             [MiFondo.Centro]::PonerVolumen($v); return 204
         }
+        'noMolestar' {
+            if ($d.valor -isnot [bool]) { return 400 }
+            if ([MiFondo.NoMolestar]::Poner($d.valor)) { return 204 }
+            Start-Process 'ms-settings:notifications'; return 202   # se abre la pagina de Configuracion
+        }
         'silencio' {
             if ($d.valor -isnot [bool]) { return 400 }
             [MiFondo.Centro]::PonerSilencio($d.valor); return 204
@@ -191,7 +216,7 @@ function Invoke-Centro($texto) {
                 'reloj'       { Start-Process 'ms-clock:' }
                 'recortar'    { Start-Process 'ms-screenclip:' }
                 'proyectar'   { Send-Teclas 0x5B, 0x50 }                     # Win+P
-                'enfoque'     { if ([Environment]::OSVersion.Version.Build -ge 22000) { Send-Teclas 0x5B, 0x4E } else { Start-Process 'ms-settings:quiethours' } }   # Win+N
+                'enfoque'     { Start-Process 'ms-settings:notifications' }   # pagina de Configuracion con No molestar
                 'ahorro'      { Start-Process 'ms-settings:batterysaver' }
                 'sonido'      { Start-Process 'ms-settings:sound' }
                 'pantalla'    { Start-Process 'ms-settings:display' }

@@ -1,7 +1,8 @@
-// "Mi fondo.exe": el icono junto al reloj de Windows.
+﻿// "Mi fondo.exe": el icono junto al reloj de Windows.
 // - Abre el ayudante (ayudante.ps1) escondido y lo vuelve a abrir si se cierra o si la laptop
 //   vuelve de suspender y no responde.
 // - Menu: Ajustes, Agregar fotos, Recargar fondo, Buscar actualizaciones, Ayuda, Salir.
+// - Si se activa en Ajustes, muestra los avisos arriba como en el iPhone (ver Avisos.cs).
 // - Con "--elegir fotos|fondos" solo muestra la ventana de Windows para elegir imagenes, las copia
 //   a la carpeta de datos (convirtiendo las que el fondo no sabe mostrar) y se cierra.
 // Se compila con el compilador que trae Windows: ver compilar.ps1.
@@ -94,6 +95,7 @@ namespace MiFondo
         NotifyIcon icono;
         Control hilo = new Control();       // para volver al hilo de la ventana
         Process ayudante;
+        Avisos avisos;
         bool saliendo;
         List<DateTime> arranques = new List<DateTime>();
         System.Windows.Forms.Timer reintento = new System.Windows.Forms.Timer();
@@ -132,6 +134,7 @@ namespace MiFondo
             t.IsBackground = true;
             t.Start();
             IniciarAyudante();
+            try { avisos = new Avisos(hilo); } catch { }
         }
 
         // ---------- El ayudante ----------
@@ -277,6 +280,7 @@ namespace MiFondo
             if (MessageBox.Show("¿Cerrar Mi fondo?\n\nEl fondo se sigue viendo, pero la música, las apps y las fotos no funcionarán hasta que lo vuelvas a abrir desde el menú Inicio (o al encender la laptop).",
                 "Mi fondo", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             saliendo = true;
+            try { if (avisos != null) avisos.Apagar(); } catch { }   // los avisos de Windows vuelven a salir como siempre
             Programa.Ayudante("POST", "salir", "{}", 2000);
             try { if (ayudante != null && !ayudante.HasExited && !ayudante.WaitForExit(2000)) ayudante.Kill(); } catch { }
             icono.Visible = false;

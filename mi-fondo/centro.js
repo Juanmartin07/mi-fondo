@@ -69,7 +69,7 @@ function htmlPieza(k) {
       return `<div class="cc-barra" data-barra="${k}" title="${n}"><i></i></div>
         <button class="cc-barra-icono" ${k === "volumen" ? 'title="Silenciar" aria-label="Silenciar"' : 'tabindex="-1" aria-hidden="true"'}>${svg(k === "brillo" ? "sol" : "volumen")}</button>`;
     case "enfoque":
-      return `<button class="cc-ancho" data-abrir="enfoque">${svg("luna")}<span><b>${n}</b><small>Abre el panel de Windows</small></span></button>`;
+      return `<button class="cc-ancho" data-conexion="noMolestar" title="${n}">${svg("luna")}<span><b>${n}</b><small></small></span></button>`;
     default:
       return `<button class="cc-redondo cc-solo" data-abrir="${k}" title="${n}" aria-label="${n}">${svg(k)}</button>`;
   }
@@ -185,6 +185,8 @@ function pintarEstado() {
     barra.classList.toggle("no-hay", typeof v !== "number");
     barra.firstElementChild.style.height = `${typeof v === "number" ? v : 0}%`;
   }
+  const luna = document.querySelector('[data-conexion="noMolestar"] small');
+  if (luna) luna.textContent = e.noMolestar === true ? "Activado" : e.noMolestar === false ? "Desactivado" : "Abre la configuración de Windows";
   const icono = document.querySelector(".cc-volumen .cc-barra-icono");
   if (icono) {
     icono.innerHTML = svg(e.silencio ? "silencio" : "volumen");
@@ -215,7 +217,7 @@ function pintarMusicaCentro() {
 /* ---------- Mandar órdenes ---------- */
 const QUE_ABRE = {
   wifi: "la configuración de Wi-Fi", bluetooth: "la configuración de Bluetooth", avion: "la configuración del modo avión",
-  zona: "la configuración de Zona con cobertura inalámbrica",
+  zona: "la configuración de Zona con cobertura inalámbrica", noMolestar: "la configuración de No molestar",
 };
 async function mandarCentro(accion, valor, extra) {
   try {
@@ -254,6 +256,7 @@ function conectarCentro() {
       const nuevo = estadoCentro[c] !== true;
       b.classList.toggle("activo", nuevo);                     // se ve al momento; luego se confirma
       if (await mandarCentro(c, nuevo)) estadoCentro[c] = nuevo;
+      pintarEstado();
       setTimeout(preguntarCentro, 1500);
       return;
     }

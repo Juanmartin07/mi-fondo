@@ -359,12 +359,15 @@ if ($Accion -eq 'instalar') {
                 [IO.File]::WriteAllText((Join-Path $f 'LivelyInfo.json'), (ConvertTo-Json $info), $sinBom)
             }
             Write-Registro "ficha de Lively: $ficha"
+            # que se cierre del todo el reproductor anterior, para no confundirlo con el nuevo
+            for ($j = 0; $j -lt 15 -and (Get-Process 'Lively.Player*' -ErrorAction SilentlyContinue); $j++) { Start-Sleep 1 }
             Start-Process explorer.exe "`"$lively`""
             for ($i = 0; $i -lt 6 -and -not (Test-FondoPuesto); $i++) {
                 Start-Sleep 5
                 Start-Process $lively "setwp --file `"$ficha`""
                 for ($j = 0; $j -lt 10 -and -not (Test-FondoPuesto); $j++) { Start-Sleep 1 }
             }
+            for ($j = 0; $j -lt 20 -and -not (Test-FondoPuesto); $j++) { Start-Sleep 1 }
             if (-not (Test-FondoPuesto)) { throw 'Lively no puso el fondo' }
         } catch { $fallos += 4; Write-Registro "Lively: $_" }
     }
@@ -375,9 +378,29 @@ if ($Accion -eq 'instalar') {
 }
 
 # ==================== DESINSTALAR ====================
+# "Avisos arriba" apaga el aviso de abajo a la derecha de cada app: aqui se deja como estaba.
+function Restore-AvisosWindows {
+    $archivo = Join-Path $datos 'avisos-windows.txt'
+    if (-not (Test-Path -LiteralPath $archivo)) { return }
+    $clave = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings'
+    foreach ($l in [IO.File]::ReadAllLines($archivo)) {
+        $p = $l.Split("`t")
+        if ($p.Count -ne 2 -or -not $p[0]) { continue }
+        try {
+            $k = Join-Path $clave $p[0]
+            $v = (Get-ItemProperty -LiteralPath $k -Name ShowBanner -ErrorAction Stop).ShowBanner
+            if ($v -ne 0) { continue }
+            if ($p[1] -match '^\d+$') { Set-ItemProperty -LiteralPath $k -Name ShowBanner -Value ([int]$p[1]) -Type DWord }
+            else { Remove-ItemProperty -LiteralPath $k -Name ShowBanner }
+        } catch { }
+    }
+    Remove-Item -LiteralPath $archivo -Force -ErrorAction SilentlyContinue
+    Write-Registro 'avisos de Windows devueltos como estaban'
+}
 $estado = $null
 try { $estado = [IO.File]::ReadAllText($archivoEstado) | ConvertFrom-Json } catch { }
 Stop-MiFondo
+try { Restore-AvisosWindows } catch { Write-Registro "avisos: $_" }
 if ($estado -and $estado.iconosOcultados -and $estado.iconosVisibles) { try { Set-IconosVisibles $true } catch { Write-Registro "iconos: $_" } }
 
 try {

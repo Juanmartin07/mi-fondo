@@ -644,6 +644,19 @@ while ($servidor.IsListening) {
                 if ($que -cin 'ajustes', 'fotos', 'recargar', 'actualizacion') { $script:pendiente = $que; $respuesta.StatusCode = 204 }
                 else { $respuesta.StatusCode = 400 }
             }
+            elseif ($pedido.HttpMethod -eq 'POST' -and $ruta -eq 'avisos-prueba') {
+                # Ajustes > Vidrio: el icono de Mi fondo muestra arriba un aviso de ejemplo con este vidrio
+                $lector = New-Object IO.StreamReader($pedido.InputStream, [Text.Encoding]::UTF8)
+                $d = $null; try { $d = $lector.ReadToEnd() | ConvertFrom-Json } catch { }
+                $tr = $null; $de = $null
+                if ($d) { $tr = $d.transparencia -as [double]; $de = $d.desenfoque -as [double] }
+                if ($null -eq $tr -or $null -eq $de -or [math]::Abs($tr) -gt 1 -or [math]::Abs($de) -gt 1) { $respuesta.StatusCode = 400 }
+                else {
+                    $texto = '{"transparencia":' + $tr.ToString([Globalization.CultureInfo]::InvariantCulture) + ',"desenfoque":' + $de.ToString([Globalization.CultureInfo]::InvariantCulture) + '}'
+                    [IO.File]::WriteAllText((Join-Path $datos 'avisos-prueba.json'), $texto)
+                    $respuesta.StatusCode = 204
+                }
+            }
             elseif ($ruta -eq 'centro' -and $pedido.HttpMethod -in 'GET', 'POST') {
                 # Centro de control: se carga la primera vez que se abre (no gasta nada antes)
                 if (-not $centroListo) { . (Join-Path $PSScriptRoot 'centro.ps1'); $centroListo = $true }

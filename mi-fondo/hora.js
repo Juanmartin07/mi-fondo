@@ -439,7 +439,8 @@ function dibujarVidrio({ ctx, nuevaCapa, trazar, pegar, caja, margen, alto, ppp 
     dibujarComoPantalla(fotoPantalla.getContext("2d"), fotoActual, fotoPantalla.width, fotoPantalla.height);
   }
   if (fotoPantalla) {
-    detras.filter = `blur(${(alto * (0.0014 + 0.045 * vidrio ** 1.5) * ppp).toFixed(2)}px) saturate(1.12)`;
+    const ajuste = window.vidrioHora || { borroso: 1 };     // Ajustes > Vidrio
+    detras.filter = `blur(${(alto * (0.0014 + 0.045 * vidrio ** 1.5) * ppp * ajuste.borroso).toFixed(2)}px) saturate(1.12)`;
     detras.drawImage(fotoPantalla, (margen - caja.left) * ppp, (margen - caja.top) * ppp, innerWidth * ppp, innerHeight * ppp);
     try { foto = detras.getImageData(0, 0, w, h).data; } catch (e) { /* fuera de Lively no deja leerla */ }
   }
@@ -451,7 +452,9 @@ function dibujarVidrio({ ctx, nuevaCapa, trazar, pegar, caja, margen, alto, ppp 
   const imagen = ctx.createImageData(w, h);
   const sale = imagen.data;
   const [tr, tg, tb] = aRgb(colorHora);
-  const tinte = 0.03 + 0.87 * vidrio ** 1.4;
+  const vh = window.vidrioHora || { escala: 1, opaco: 0 };
+  const tinteBase = 0.03 + 0.87 * vidrio ** 1.4;
+  const tinte = tinteBase * vh.escala + (1 - tinteBase) * vh.opaco;   // Ajustes > Vidrio > Transparencia
   const bisel = alto * 0.07 * ppp;                       // ancho de la zona que dobla la luz
   const fuerza = deformar ? alto * 0.115 * ppp : 0;       // cuánto la dobla en el mismo borde
   const linea = Math.max(0.9, alto * 0.0032 * ppp);      // grosor de la línea de brillo

@@ -28,9 +28,11 @@ if (-not (Test-Path -LiteralPath (Join-Path $raiz '.git'))) {
 $ErrorActionPreference = 'Continue'
 & gh repo view $repo 2>$null | Out-Null
 $existe = -not $LASTEXITCODE
-$ErrorActionPreference = 'Stop'
+# git y gh escriben avisos normales por la salida de errores: desde aqui se mira solo si terminaron bien
 & git add -A
+if ($LASTEXITCODE) { throw 'git add fallo' }
 & git -c user.name="$usuario" -c user.email="$usuario@users.noreply.github.com" commit -m "Mi fondo $Version" | Out-Null
+if ($LASTEXITCODE) { throw 'No se pudo guardar el cambio en git' }
 if (-not $existe) {
     & gh repo create $repo --public --source . --remote origin --description 'Fondo de pantalla interactivo para Windows (Lively Wallpaper)' --push
     if ($LASTEXITCODE) { throw 'No se pudo crear el repositorio' }
