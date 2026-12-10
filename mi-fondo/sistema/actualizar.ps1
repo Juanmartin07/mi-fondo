@@ -1,7 +1,7 @@
 # Instala una version nueva de Mi fondo. Lo lanza el ayudante SOLO cuando la persona pulsa "Actualizar".
 # 1. Descarga el instalador y su firma, solo del repositorio de Mi fondo en GitHub.
 # 2. Comprueba la firma con la llave publica de aqui abajo. Si no coincide, no instala nada.
-# 3. Lo ejecuta sin preguntas (/SILENT): se ve una barra de progreso y se conservan los datos.
+# 3. Lo ejecuta sin preguntas y sin ninguna ventana (/VERYSILENT; el avance se ve en Ajustes) y se conservan los datos.
 param([string]$Repositorio, [string]$Version, [string]$Url, [string]$FirmaUrl, [string]$Estado)
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
@@ -38,7 +38,7 @@ try {
     }
 
     Set-Paso 'Instalando. El fondo parpadeara un momento...'
-    $p = Start-Process -FilePath $instalador -ArgumentList '/SILENT /SUPPRESSMSGBOXES /NORESTART /ACTUALIZAR=1' -PassThru -Wait
+    $p = Start-Process -FilePath $instalador -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /ACTUALIZAR=1' -PassThru -Wait
     Remove-Item -LiteralPath $instalador, $firma -Force -ErrorAction SilentlyContinue
     if ($p.ExitCode -ne 0) { Set-Paso '' "La instalacion no termino (codigo $($p.ExitCode)). Tu version anterior sigue funcionando."; exit 3 }
     Set-Paso 'Listo.'
