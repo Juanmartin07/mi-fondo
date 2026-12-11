@@ -44,7 +44,7 @@ Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 WizardSelectTasks=Opciones
 SelectTasksDesc=¿Qué quieres que haga?
 SelectTasksLabel2=Marca lo que quieras y pulsa Siguiente.
-WelcomeLabel2=Este asistente instala un fondo de pantalla interactivo: reloj con profundidad, clima, música, calendario, fotos, tus apps y un centro de control.%n%nUsa el programa gratuito Lively Wallpaper. Si no lo tienes, se descarga solo de su página oficial (208 MB), así que necesitas internet.%n%nSi ya tenías Mi fondo, se conservan tus fotos, fondos, posiciones y ajustes.%n%nDurante la instalación el fondo de tu escritorio va a parpadear: es normal.
+WelcomeLabel2=Este asistente instala un fondo de pantalla interactivo: reloj con profundidad, clima, música, calendario, fotos, tus apps y un centro de control.%n%nUsa el programa gratuito Lively Wallpaper. Si no lo tienes, se descarga solo de su página oficial (208 MB), así que necesitas internet.%n%nSi ya tenías Mi fondo, se conservan tus fotos, fondos, posiciones, ajustes y ciudad. Si era la versión 1 (la de la carpeta mi-fondo), se pasa todo solo y al final la carpeta vieja se manda a la Papelera de reciclaje.%n%nDurante la instalación el fondo de tu escritorio va a parpadear: es normal.
 
 [Tasks]
 Name: "ocultariconos"; Description: "Ocultar los íconos del escritorio (no se borra nada; vuelven al desinstalar)"; GroupDescription: "Escritorio:"

@@ -152,8 +152,11 @@ function Get-FichasMiFondo([string[]]$paginas) {
     @(Get-ChildItem -LiteralPath $biblioteca -Directory | Where-Object {
         $i = Join-Path $_.FullName 'LivelyInfo.json'
         if (-not (Test-Path -LiteralPath $i)) { return $false }
-        try { $f = [string]([IO.File]::ReadAllText($i) | ConvertFrom-Json).FileName } catch { return $false }
-        $paginas | Where-Object { $_ -and $f -ieq $_ }
+        try { $j = [IO.File]::ReadAllText($i) | ConvertFrom-Json; $f = [string]$j.FileName } catch { return $false }
+        if ($paginas | Where-Object { $_ -and $f -ieq $_ }) { return $true }
+        # La ficha de la version 1.x: su carpeta ya no existe o es una 1.x (tiene ayudante-musica.ps1)
+        [string]$j.Title -eq 'Mi fondo interactivo' -and $f -match '\\(mi-fondo|Mi fondo)\\index\.html$' -and $f -notmatch '\\Programs\\' -and
+            (-not (Test-Path -LiteralPath $f) -or (Test-Path -LiteralPath (Join-Path (Split-Path $f) 'ayudante-musica.ps1')))
     })
 }
 
@@ -297,6 +300,65 @@ function Remove-InicioAnterior {
     }
 }
 
+# ---------- Quitar la version 1.x, cuando ya esta todo pasado y el fondo nuevo funciona ----------
+Add-Type -Namespace MiFondo -Name Papelera -MemberDefinition @"
+[StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+public struct Operacion { public IntPtr hwnd; public uint wFunc; public string pFrom; public string pTo; public ushort fFlags; public bool fAnyOperationsAborted; public IntPtr hNameMappings; public string lpszProgressTitle; }
+[DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern int SHFileOperation(ref Operacion op);
+// A la Papelera de reciclaje, sin preguntas ni ventanas
+public static int AlaPapelera(string ruta) {
+    Operacion op = new Operacion(); op.wFunc = 3; op.pFrom = ruta + "\0\0"; op.fFlags = 0x40 | 0x10 | 0x4 | 0x400;
+    return SHFileOperation(ref op);
+}
+"@
+function Test-Copiado($origen) {
+    foreach ($c in 'fotos', 'fondos', 'iconos') {
+        foreach ($a in Get-ChildItem -LiteralPath (Join-Path $origen $c) -File -ErrorAction SilentlyContinue) {
+            if (-not (Test-Path -LiteralPath (Join-Path $datos "$c\$($a.Name)"))) { Write-Registro "falta copiar $c\$($a.Name)"; return $false }
+        }
+    }
+    if ((Test-Path -LiteralPath (Join-Path $origen 'guardado.json')) -and -not (Test-Path -LiteralPath (Join-Path $datos 'guardado.json'))) { return $false }
+    if ((Test-Path -LiteralPath (Join-Path $origen 'config.js')) -and -not (Test-Path -LiteralPath (Join-Path $datos 'config-anterior.js'))) { return $false }
+    $true
+}
+function Remove-Anterior($origen) {
+    $o = (Resolve-Path -LiteralPath $origen).Path.TrimEnd('\')
+    $prohibidas = @($env:USERPROFILE, [Environment]::GetFolderPath('MyDocuments'), [Environment]::GetFolderPath('Desktop'), $carpeta, (Split-Path $o -Qualifier)) | ForEach-Object { "$_".TrimEnd('\') }
+    if ($prohibidas -contains $o -or $carpeta.StartsWith($o + '\', [StringComparison]::OrdinalIgnoreCase)) { Write-Registro "no se quita $o (carpeta protegida)"; return }
+    foreach ($a in 'config.js', 'index.html', 'ayudante-musica.ps1') { if (-not (Test-Path -LiteralPath (Join-Path $o $a))) { Write-Registro "no se quita $o (no parece Mi fondo 1.x)"; return } }
+    if (-not (Test-Copiado $o)) { Write-Registro "no se quita $o (no esta todo copiado)"; return }
+    # Accesos directos que abrian la version vieja (escritorio, menu Inicio, inicio de Windows)
+    $shell = New-Object -ComObject WScript.Shell
+    foreach ($d in [Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Startup')) {
+        foreach ($l in Get-ChildItem -LiteralPath $d -Filter '*.lnk' -File -Recurse -ErrorAction SilentlyContinue) {
+            try { $s = $shell.CreateShortcut($l.FullName); $texto = "$($s.TargetPath) $($s.Arguments) $($s.WorkingDirectory)" } catch { continue }
+            if ($texto.IndexOf($o + '\', [StringComparison]::OrdinalIgnoreCase) -ge 0 -or $s.TargetPath -ieq $o) {
+                Remove-Item -LiteralPath $l.FullName -Force -ErrorAction SilentlyContinue; Write-Registro "acceso viejo quitado: $($l.Name)"
+            }
+        }
+    }
+    # Su entrada en "Aplicaciones instaladas", si tenia una propia
+    foreach ($k in Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue) {
+        $u = Get-ItemProperty -LiteralPath $k.PSPath -ErrorAction SilentlyContinue
+        if ($u -and "$($u.InstallLocation)".TrimEnd('\') -ieq $o) { Remove-Item -LiteralPath $k.PSPath -Recurse -Force -ErrorAction SilentlyContinue; Write-Registro "entrada de desinstalar vieja quitada: $($k.PSChildName)" }
+    }
+    # Los modelos del recortador ya estan copiados (400 MB): no hace falta guardarlos en la Papelera
+    $viejo = Join-Path $o 'recortador'
+    if (Test-Path -LiteralPath $viejo) {
+        $todos = $true
+        foreach ($m in Get-ChildItem -LiteralPath $viejo -Filter '*.onnx' -File) {
+            $n = Join-Path $carpeta "recortador\$($m.Name)"
+            if (-not (Test-Path -LiteralPath $n) -or (Get-Item -LiteralPath $n).Length -ne $m.Length) { $todos = $false }
+        }
+        if ($todos) { Remove-Item -LiteralPath $viejo -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+    $r = [MiFondo.Papelera]::AlaPapelera($o)
+    if (Test-Path -LiteralPath $o) { Write-Registro "la carpeta anterior no se pudo mandar a la Papelera ($r)"; return }
+    Write-Registro "carpeta anterior a la Papelera: $o"
+    $nota = Join-Path $datos 'migrado.txt'
+    if (Test-Path -LiteralPath $nota) { [IO.File]::WriteAllText($nota, ([IO.File]::ReadAllText($nota) -replace 'La carpeta anterior no se borro\.', 'La carpeta anterior se mando a la Papelera de reciclaje.'), $sinBom) }
+}
+
 # ==================== INSTALAR ====================
 if ($Accion -eq 'instalar') {
     $fallos = 0
@@ -354,9 +416,13 @@ if ($Accion -eq 'instalar') {
             Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'miniatura.jpg') $ficha -Force
             $info = [ordered]@{ AppVersion = '2.2.1.0'; Title = 'Mi fondo interactivo'; Thumbnail = 'miniatura.jpg'; Preview = $null; Desc = 'Reloj con profundidad y widgets'
                 Author = $null; License = $null; Contact = ''; Type = 1; FileName = $pagina; Arguments = '--system-nowplaying'; IsAbsolutePath = $true; Id = $null; Tags = $null; Version = 0 }
-            foreach ($f in @($fichas | ForEach-Object FullName) + $ficha | Select-Object -Unique) {
-                if ($f -ne $ficha) { Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'miniatura.jpg') $f -Force }
-                [IO.File]::WriteAllText((Join-Path $f 'LivelyInfo.json'), (ConvertTo-Json $info), $sinBom)
+            [IO.File]::WriteAllText((Join-Path $ficha 'LivelyInfo.json'), (ConvertTo-Json $info), $sinBom)
+            # Las demas fichas de Mi fondo (de la version anterior) sobran: asi no salen dos en Lively
+            $biblio = (Get-CarpetaBiblioteca).TrimEnd('\') + '\'
+            foreach ($f in $fichas) {
+                if ($f.FullName -eq $ficha -or -not $f.FullName.StartsWith($biblio, [StringComparison]::OrdinalIgnoreCase)) { continue }
+                try { Remove-Item -LiteralPath $f.FullName -Recurse -Force; Write-Registro "ficha repetida quitada: $($f.Name)" }
+                catch { [IO.File]::WriteAllText((Join-Path $f.FullName 'LivelyInfo.json'), (ConvertTo-Json $info), $sinBom) }
             }
             Write-Registro "ficha de Lively: $ficha"
             # que se cierre del todo el reproductor anterior, para no confundirlo con el nuevo
@@ -373,6 +439,8 @@ if ($Accion -eq 'instalar') {
     }
 
     if ($OcultarIconos -and -not $Actualizando) { try { Set-IconosVisibles $false } catch { $fallos += 8; Write-Registro "iconos: $_" } }
+    # La version vieja se quita solo si todo salio bien: datos pasados, ayudante nuevo y fondo nuevo puestos
+    if ($anteriorUsada -and -not ($fallos -band 39)) { try { Remove-Anterior $anteriorUsada } catch { Write-Registro "quitar version anterior: $_" } }
     Write-Registro "fin, fallos = $fallos"
     exit $fallos
 }
