@@ -1,9 +1,12 @@
 ﻿// Avisos arriba, como en el iPhone (opcion de Ajustes > Avisos; viene apagada).
 // - Lee las notificaciones que ya llegan a Windows (WhatsApp, correo...) con el permiso que da
-//   Windows a las apps del equipo. Todo pasa en esta laptop: nada se manda a internet y el texto
-//   de los mensajes no se guarda en ningun sitio.
-// - Las muestra arriba en el centro, en una ventanita de vidrio que no quita el foco, y se va sola
-//   o al deslizarla hacia arriba. No sale con "No molestar", en pantalla completa ni en juegos.
+//   Windows a las apps del equipo. Todo pasa en esta laptop: nada se manda a internet.
+// - Modo reloj sin ventanas tapando el fondo: se quedan abajo, en el monton (Monton.cs; solo en
+//   datos\avisos-monton.json, como mucho 50 y 24 horas). Modo widgets, o con alguna ventana abierta:
+//   salen arriba en el centro, en una ventanita de vidrio que no quita el foco, y se van solas o al
+//   deslizarlas hacia arriba (y tambien quedan en el monton hasta que se ven).
+// - Sin banner con "No molestar", en pantalla completa ni en juegos: solo al monton. Con "No molestar"
+//   las llamadas se apuntan como "Llamada perdida" y el sonido de las apps de llamadas se silencia.
 // - Para que no salgan dobles, apaga el aviso de abajo a la derecha de cada app (el historial de
 //   Windows sigue igual) y lo vuelve a dejar como estaba al apagar la opcion, al salir o al desinstalar.
 //   Lo que cambia se apunta en datos\avisos-windows.txt.
@@ -31,7 +34,9 @@ namespace MiFondo
 {
     class Aviso
     {
-        public string Aumid, App, Titulo, Texto;
+        public string Aumid, App, Titulo, Texto, Id = Monton.NuevoId();
+        public DateTime Hora = DateTime.Now;
+        public bool PuedeBanner = true;   // la persona no quito el aviso de esa app en Windows
         public Bitmap Icono;
     }
 
@@ -46,6 +51,16 @@ namespace MiFondo
         bool activo;
         int segundos = 5;
         double vidrioT, vidrioD;          // Ajustes > Vidrio para los avisos: -1 ... 1
+        bool abajo = true;                // Ajustes > Avisos: en modo reloj, al monton de abajo
+        bool silenciar = true;            // Ajustes > Avisos: con "No molestar", silenciar las apps de llamadas
+        string modo = "reloj";
+        readonly Monton monton = new Monton();
+        readonly Gestos gestos = new Gestos();
+        readonly System.Windows.Forms.Timer vigiaNoMolestar = new System.Windows.Forms.Timer();
+        bool noMolestar;
+        readonly List<Aviso> perdidas = new List<Aviso>();   // llamadas mientras estaba "No molestar"
+        FileSystemWatcher vigiaOrdenes;
+        readonly string carpetaOrdenes = Path.Combine(Programa.Datos, "avisos-ordenes");
         UserNotificationListener lector;
         HashSet<uint> vistas = new HashSet<uint>();
         FileSystemWatcher vigiaAjustes, vigiaPrueba;
@@ -61,7 +76,7 @@ namespace MiFondo
         {
             this.hilo = hilo;
             repaso.Interval = 60000;      // por si se pierde algun aviso del registro de Windows
-            repaso.Tick += delegate { Leer(); ApagarAvisosWindows(); };
+            repaso.Tick += delegate { Leer(); ApagarAvisosWindows(); monton.Podar(); };
             releerAjustes.Interval = 600;
             releerAjustes.Tick += delegate { releerAjustes.Stop(); Aplicar(); };
             try
@@ -77,9 +92,88 @@ namespace MiFondo
                 FileSystemEventHandler hp = delegate { hilo.BeginInvoke((MethodInvoker)delegate { Probar(); }); };
                 vigiaPrueba.Changed += hp; vigiaPrueba.Created += hp;
                 vigiaPrueba.EnableRaisingEvents = true;
+                // Lo que se pide desde el monton de la pagina (borrar, abrir): lo pasa el ayudante en archivos
+                Directory.CreateDirectory(carpetaOrdenes);
+                vigiaOrdenes = new FileSystemWatcher(carpetaOrdenes, "*.json");
+                vigiaOrdenes.NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName;
+                FileSystemEventHandler ho = delegate { hilo.BeginInvoke((MethodInvoker)delegate { Ordenes(); }); };
+                vigiaOrdenes.Created += ho; vigiaOrdenes.Changed += ho;
+                vigiaOrdenes.EnableRaisingEvents = true;
             }
             catch { }
+            noMolestar = NoMolestarActivo();
+            if (!noMolestar) Silencio.Devolver();          // por si se quedo algo silenciado
+            vigiaNoMolestar.Interval = 2000;
+            vigiaNoMolestar.Tick += delegate { RevisarNoMolestar(); };
+            vigiaNoMolestar.Start();
             Aplicar();
+            Ordenes();
+        }
+
+        // ---------- "No molestar" ----------
+        void RevisarNoMolestar()
+        {
+            bool ahora = NoMolestarActivo();
+            if (ahora && activo && silenciar) Silencio.Aplicar();
+            if (ahora == noMolestar) return;
+            noMolestar = ahora;
+            if (!ahora) { Silencio.Devolver(); MostrarPerdidas(); }
+        }
+
+        // Al quitar "No molestar": quien llamo y a que hora (ya estan en el monton; arriba si no se ve).
+        void MostrarPerdidas()
+        {
+            if (perdidas.Count == 0) return;
+            List<Aviso> l = new List<Aviso>(perdidas);
+            perdidas.Clear();
+            if (!activo || (abajo && modo != "widgets" && !Ventanas.HayVentanaTapando())) return;
+            Aviso a = new Aviso();
+            a.Aumid = l[0].Aumid; a.App = l[0].App; a.Icono = l[0].Icono; a.Id = "";
+            a.Titulo = l.Count == 1 ? "Llamada perdida" : l.Count + " llamadas perdidas";
+            a.Texto = string.Join(" · ", l.Select(x => x.Titulo + " (" + x.Hora.ToString("H:mm") + ")").ToArray());
+            // Windows tarda un poco en dejar mostrar avisos después de quitar "No molestar": se espera
+            int intentos = 0;
+            System.Windows.Forms.Timer espera = new System.Windows.Forms.Timer();
+            espera.Interval = 1500;
+            espera.Tick += delegate
+            {
+                if (!SePuedeMostrar() && ++intentos < 8) return;
+                espera.Stop();
+                espera.Dispose();
+                if (!SePuedeMostrar()) return;           // sigue sin poderse (pantalla completa, juego...): queda en el monton
+                lock (cola) cola.Enqueue(a);
+                if (actual == null) Siguiente();
+            };
+            espera.Start();
+        }
+
+        // ---------- Ordenes del monton ----------
+        void Ordenes()
+        {
+            string[] archivos;
+            try { archivos = Directory.GetFiles(carpetaOrdenes, "*.json"); } catch { return; }
+            foreach (string f in archivos.OrderBy(x => x))
+            {
+                Dictionary<string, object> d = null;
+                try { d = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(f, Encoding.UTF8)); }
+                catch (IOException) { continue; }       // aun se esta escribiendo: llegara otro aviso
+                catch { }
+                try { File.Delete(f); } catch { }
+                if (d == null) continue;
+                object acc, ids, id;
+                d.TryGetValue("accion", out acc);
+                string accion = Convert.ToString(acc);
+                if (accion == "todas") monton.QuitarTodas();
+                else if (accion == "borrar" && d.TryGetValue("ids", out ids) && ids is System.Collections.ArrayList)
+                    monton.Quitar(((System.Collections.ArrayList)ids).Cast<object>().Select(x => Convert.ToString(x)));
+                else if (accion == "abrir" && d.TryGetValue("id", out id))
+                {
+                    string aumid = monton.AumidDe(Convert.ToString(id));
+                    if (aumid == null) continue;
+                    Abridor.AbrirApp(aumid);
+                    monton.Quitar(new[] { Convert.ToString(id) });
+                }
+            }
         }
 
         // ---------- Encender y apagar segun Ajustes ----------
@@ -110,10 +204,15 @@ namespace MiFondo
                 Dictionary<string, object> pa = vi != null && vi.TryGetValue("separado", out sep) && sep is bool && (bool)sep ? Hijo(vi, "avisos") : null;
                 vidrioT = Math.Max(-1, Math.Min(1, Numero(vi, "transparencia") + Numero(pa, "transparencia")));
                 vidrioD = Math.Max(-1, Math.Min(1, Numero(vi, "desenfoque") + Numero(pa, "desenfoque")));
+                object md;
+                modo = g != null && g.TryGetValue("modo", out md) && Convert.ToString(md) == "widgets" ? "widgets" : "reloj";
                 Dictionary<string, object> av = Hijo(aj, "avisos");
+                abajo = true; silenciar = true;
                 if (av == null) return;
                 object x;
                 if (av.TryGetValue("activo", out x) && x is bool) si = (bool)x;
+                if (av.TryGetValue("abajo", out x) && x is bool) abajo = (bool)x;
+                if (av.TryGetValue("silenciarLlamadas", out x) && x is bool) silenciar = (bool)x;
                 if (av.TryGetValue("segundos", out x) && x != null) { try { seg = Math.Max(2, Math.Min(15, Convert.ToInt32(x))); } catch { } }
             }
             catch { si = activo; seg = segundos; }   // a medio escribir: se queda como estaba
@@ -165,6 +264,7 @@ namespace MiFondo
             bool si; int seg;
             LeerAjustes(out si, out seg);
             segundos = seg;
+            try { gestos.Widgets = modo == "widgets"; gestos.Poner(true); } catch { }   // toques en la pantalla y paginas con el touchpad
             if (si == activo) return;
             if (si) Encender(); else Apagar();
         }
@@ -202,6 +302,7 @@ namespace MiFondo
             lock (cola) cola.Clear();
             if (actual != null) actual.Irse();
             DevolverAvisosWindows(apuntes);
+            Silencio.Devolver();
             Registro("avisos arriba: apagados");
         }
 
@@ -219,7 +320,21 @@ namespace MiFondo
             return d;
         }
 
-        // Devuelve true si la persona ya habia quitado el aviso de esa app en Windows (entonces tampoco se muestra arriba).
+        // La persona apago las notificaciones de esa app en Windows: tampoco salen aqui.
+        static bool Apagada(string aumid)
+        {
+            try
+            {
+                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(CLAVE + "\\" + aumid))
+                {
+                    object en = k == null ? null : k.GetValue("Enabled");
+                    return en is int && (int)en == 0;
+                }
+            }
+            catch { return false; }
+        }
+
+        // La persona ya habia quitado el aviso de esa app en Windows: tampoco sale arriba (si al monton).
         bool QuitadoPorLaPersona(string aumid)
         {
             try
@@ -227,8 +342,6 @@ namespace MiFondo
                 using (RegistryKey k = Registry.CurrentUser.OpenSubKey(CLAVE + "\\" + aumid))
                 {
                     if (k == null) return false;
-                    object en = k.GetValue("Enabled");
-                    if (en is int && (int)en == 0) return true;
                     object b = k.GetValue("ShowBanner");
                     return b is int && (int)b == 0 && !LeerApuntes().ContainsKey(aumid);
                 }
@@ -364,11 +477,14 @@ namespace MiFondo
                 if ((DateTimeOffset.Now - u.CreationTime).TotalSeconds > 60) continue;   // viejas (al volver de suspender)
                 string aumid = "";
                 try { aumid = u.AppInfo.AppUserModelId ?? ""; } catch { }
-                if (EsDeWindows(aumid) || QuitadoPorLaPersona(aumid)) continue;
+                if (aumid.StartsWith("Windows.SystemToast.", StringComparison.OrdinalIgnoreCase) || aumid.StartsWith("Microsoft.WindowsAlarms_", StringComparison.OrdinalIgnoreCase) || Apagada(aumid)) continue;
+                bool puedeBanner = !EsDeWindows(aumid) && !QuitadoPorLaPersona(aumid);
                 if (hechos == null) hechos = LeerApuntes();
-                ApagarAvisoWindows(aumid, hechos, apuntar);      // una app nueva: desde ya, sin aviso doble
+                if (puedeBanner) ApagarAvisoWindows(aumid, hechos, apuntar);      // una app nueva: desde ya, sin aviso doble
                 Aviso a = Armar(u, aumid);
                 if (a == null) continue;
+                a.PuedeBanner = puedeBanner;
+                try { a.Hora = u.CreationTime.LocalDateTime; } catch { }
                 hilo.BeginInvoke((MethodInvoker)delegate { Poner(a); });
             }
             Apuntar(apuntar);
@@ -395,9 +511,26 @@ namespace MiFondo
         }
 
         // ---------- Mostrar ----------
+        static readonly Regex LLAMADA = new Regex(@"llamada|videollamada|llamando|te est. llamando|incoming|calling|\bcall\b|missed", RegexOptions.IgnoreCase);
+
         void Poner(Aviso a)
         {
             if (!activo) return;
+            bool dnd = NoMolestarActivo();
+            bool llamada = dnd && Silencio.EsDeLlamadas(a.Aumid, a.App) && LLAMADA.IsMatch((a.Titulo ?? "") + " " + (a.Texto ?? ""));
+            if (llamada)
+            {
+                // Con "No molestar" no se avisa: queda como llamada perdida (una por persona, aunque Windows mande varias)
+                string quien = a.Titulo != "" ? a.Titulo : a.Texto.Split('\n')[0];
+                if (perdidas.Any(x => x.Aumid == a.Aumid && x.Titulo == quien && (a.Hora - x.Hora).TotalMinutes < 3)) return;
+                a.Titulo = quien; a.Texto = "Llamada perdida";
+                perdidas.Add(a);
+                if (abajo) monton.Agregar(a, "perdida");
+                return;
+            }
+            if (abajo) monton.Agregar(a, "normal");
+            // Arriba solo si no se ve el monton: modo widgets, alguna ventana tapando el fondo o el monton apagado
+            if (!a.PuedeBanner || (abajo && modo != "widgets" && !Ventanas.HayVentanaTapando())) return;
             lock (cola) { cola.Enqueue(a); while (cola.Count > 4) cola.Dequeue(); }
             if (actual == null) Siguiente();
             else actual.Apurar();
@@ -411,6 +544,7 @@ namespace MiFondo
             int quedan; lock (cola) quedan = cola.Count;
             actual = new Banner(a, quedan > 0 ? 3 : segundos, vidrioT, vidrioD);
             actual.Hecho += delegate { actual = null; Siguiente(); };
+            actual.Abierto += delegate (Aviso x) { if (!string.IsNullOrEmpty(x.Id)) monton.Quitar(new[] { x.Id }); };   // ya se vio
             actual.Apurar_si(delegate { lock (cola) return cola.Count > 0; });
             actual.Mostrar();
         }
@@ -685,20 +819,12 @@ namespace MiFondo
             else { fase = Fase.Volviendo; desde = desplazado; tiempo.Restart(); }
         }
 
-        // Clic: abre la app (solo apps instaladas de Windows) o, si no se sabe cual es, el centro de notificaciones.
+        // Clic: abre la app (solo apps del menu Inicio) o, si no se sabe cual es, el centro de notificaciones.
+        public event Action<Aviso> Abierto;
         void Abrir()
         {
-            try
-            {
-                if (Regex.IsMatch(aviso.Aumid ?? "", @"^[A-Za-z0-9._\-]+_[a-z0-9]{13}![A-Za-z0-9._\-]+$"))
-                    Process.Start("explorer.exe", "shell:AppsFolder\\" + aviso.Aumid);
-                else
-                {
-                    keybd_event(0x5B, 0, 0, UIntPtr.Zero); keybd_event(0x4E, 0, 0, UIntPtr.Zero);       // Win+N
-                    keybd_event(0x4E, 0, 2, UIntPtr.Zero); keybd_event(0x5B, 0, 2, UIntPtr.Zero);
-                }
-            }
-            catch { }
+            Abridor.AbrirApp(aviso.Aumid);
+            if (Abierto != null) Abierto(aviso);
         }
 
         // ---------- Dibujo ----------

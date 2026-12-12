@@ -48,7 +48,7 @@ const CONFIG_BASE = typeof CONFIG !== "undefined" ? CONFIG : null;
   const propio = PROPIO;
   const ajustes = GUARDADO.ajustes && typeof GUARDADO.ajustes === "object" ? GUARDADO.ajustes : {};
   CFG = mezclar(mezclar(CONFIG_BASE || {}, propio), ajustes);
-  for (const archivo of ["vidrio.js", "script.js", "hora.js", "tablero.js", "apps.js", "edicion.js", "centro.js", "ajustes.js"]) {
+  for (const archivo of ["vidrio.js", "script.js", "hora.js", "tablero.js", "apps.js", "edicion.js", "paginas.js", "monton.js", "centro.js", "ajustes.js"]) {
     const s = document.createElement("script");
     s.src = archivo;
     s.async = false;   // en orden

@@ -1,6 +1,23 @@
 /* Lógica del fondo. Los ajustes se cambian en el propio fondo (Ajustes); ver cargar.js. */
 "use strict";
 
+// Un toque en la pantalla puede llegar dos veces (el de Lively y el que repite el ícono de Mi fondo).
+// Si una pulsación empieza en el mismo sitio que la anterior y enseguida, esa pulsación entera
+// (apretar, soltar y clic) no cuenta. Se quita entera para no dejar nunca un "apretar" sin "soltar".
+{
+  let antes = null;     // el último "apretar"
+  let tragar = false;   // se está quitando una pulsación repetida
+  const quitar = (e) => { e.stopImmediatePropagation(); e.preventDefault(); };
+  addEventListener("mousedown", (e) => {
+    const ahora = performance.now();
+    tragar = Boolean(antes && ahora - antes.t < 250 && Math.hypot(e.clientX - antes.x, e.clientY - antes.y) < 6);
+    antes = { t: ahora, x: e.clientX, y: e.clientY };
+    if (tragar) quitar(e);
+  }, true);
+  addEventListener("mouseup", (e) => { if (tragar) quitar(e); }, true);
+  addEventListener("click", (e) => { if (tragar) { tragar = false; quitar(e); } }, true);
+}
+
 const $ = (id) => document.getElementById(id);
 
 let relojAviso;

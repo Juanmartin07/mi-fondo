@@ -58,13 +58,14 @@ function soltarWidgets() {
    Al soltar uno encima de otros, los demás se recolocan moviéndose lo menos posible. */
 const chocan = (a, b) => a.columna < b.columna + b.ancho && b.columna < a.columna + a.ancho
   && a.fila < b.fila + b.alto && b.fila < a.fila + a.alto;
-const piezasVisibles = () => Object.keys(PUESTOS).filter(seMuestra).map((n) => ({ n, ...puesto(n) }));
+// Solo las de una página: cada página tiene su cuadrícula.
+const piezasVisibles = (pagina = 0) => Object.keys(PUESTOS).filter(seMuestra).map((n) => ({ n, ...puesto(n) })).filter((p) => (p.pagina || 0) === pagina);
 function apuntarPiezas(piezas) {
-  for (const { n, columna, fila, ancho, alto } of piezas) diseno.tablero[n] = { columna, fila, ancho, alto };
+  for (const { n, columna, fila, ancho, alto, pagina } of piezas) diseno.tablero[n] = { columna, fila, ancho, alto, ...(pagina ? { pagina } : {}) };
 }
 
 function acomodar(nombre, columna, fila, tamano) {
-  const piezas = piezasVisibles();
+  const piezas = piezasVisibles(puesto(nombre).pagina || 0);
   const movida = { ...piezas.find((p) => p.n === nombre), ...tamano };
   const otras = piezas.filter((p) => p.n !== nombre).sort((a, b) => b.ancho * b.alto - a.ancho * a.alto);
 
@@ -103,9 +104,9 @@ function acomodar(nombre, columna, fila, tamano) {
 function redimensionar(nombre, tamano) {
   const p = puesto(nombre);
   if (acomodar(nombre, p.columna, p.fila, tamano)) return true;
-  const nueva = { n: nombre, columna: p.columna, fila: p.fila, ...tamano };
+  const nueva = { n: nombre, columna: p.columna, fila: p.fila, pagina: p.pagina || 0, ...tamano };
   const cambiadas = [nueva];
-  for (const q of piezasVisibles()) {
+  for (const q of piezasVisibles(p.pagina || 0)) {
     if (q.n === nombre || !chocan(nueva, q)) continue;
     const derecha = nueva.columna + nueva.ancho;
     const abajo = nueva.fila + nueva.alto;
@@ -205,8 +206,9 @@ function cogerWidget(e, w, tamano) {
 function cogerPieza(e, tarjeta, tamano) {
   const nombre = tarjeta.id.slice(2);
   const p = puesto(nombre);
+  const rejilla = tarjeta.parentElement;   // la cuadrícula de su página
   const paso = () => {
-    const css = getComputedStyle($("tablero"));
+    const css = getComputedStyle(rejilla);
     return parseFloat(css.gridTemplateColumns) + parseFloat(css.columnGap);
   };
   tarjeta.classList.add("cogida");
@@ -214,7 +216,7 @@ function cogerPieza(e, tarjeta, tamano) {
     // Mientras se arrastra crece libre; al soltar se ajusta a las casillas.
     const w = tarjeta.offsetWidth;
     const h = tarjeta.offsetHeight;
-    const hueco = parseFloat(getComputedStyle($("tablero")).columnGap);
+    const hueco = parseFloat(getComputedStyle(rejilla).columnGap);
     const minimo = MINIMOS[nombre];
     const medida = (n) => n * paso() - hueco;
     const maxAncho = COLUMNAS - p.columna + 1;
@@ -237,8 +239,25 @@ function cogerPieza(e, tarjeta, tamano) {
     return;
   }
   empezarArrastre(e, {
-    mover(dx, dy) { tarjeta.style.translate = `${dx}px ${dy}px`; },
+    mover(dx, dy) {
+      tarjeta.style.translate = `${dx}px ${dy}px`;
+      // Llevado al borde de la pantalla: a la página de al lado (la Biblioteca no tiene widgets)
+      vigilarBorde(arrastre.x + dx, (lado) => {
+        const destino = paginaActual + lado;
+        if (destino < 0 || destino > MAX_PAGINAS || (destino === totalPaginas() - 1 && destino > paginasExtra() + 1)) return;
+        const extraAntes = diseno.paginas;
+        if (destino > paginasExtra()) diseno.paginas = destino;
+        if (!mudarWidget(nombre, destino)) { diseno.paginas = extraAntes; avisar("No cabe en esa página.", 3); return; }
+        tarjeta.classList.remove("cogida");
+        tarjeta.style.translate = "";
+        if (arrastre) arrastre.soltar = null;
+        terminarArrastre({ clientX: 0, clientY: 0 });
+        colocarTablero();
+        irPagina(destino);
+      });
+    },
     soltar(dx, dy) {
+      olvidarBorde();
       tarjeta.classList.remove("cogida");
       tarjeta.style.translate = "";
       const c = Math.round(dx / paso());
@@ -253,13 +272,16 @@ function cogerPieza(e, tarjeta, tamano) {
 }
 
 // Qué se puede arrastrar en el punto del mouse.
-const DE_EDICION = "#ed-barra, #ed-panel, #galeria, #agregar, #boton-modo, #boton-editar, #boton-centro, #centro";
+const DE_EDICION = "#ed-barra, #ed-panel, #galeria, #agregar, #boton-modo, #boton-editar, #boton-centro, #centro, #t-puntos, .bib-carpeta-abierta, #biblioteca";
 function coger(e) {
   const tamano = Boolean(e.target.closest(".tirador"));
   const w = e.target.closest("#widgets section");
-  const t = e.target.closest("#tablero > *");
+  const t = e.target.closest(".t-grid > section, .t-grid > #t-iconos");
   const app = e.target.closest("#t-iconos button");
+  const appPagina = e.target.closest(".t-apps > button");
+  if (e.target.closest("#monton")) return cogerMonton(e);
   if (app) return cogerIcono(e, app);
+  if (appPagina) return cogerAppPagina(e, appPagina);
   if (t) return cogerPieza(e, t, tamano);
   if (w) return cogerWidget(e, w, tamano);
   if (e.target.closest("#reloj, #marco-hora")) return cogerHora(e, tamano);
@@ -273,19 +295,22 @@ addEventListener("mousedown", (e) => {
   if (e.target.closest(DE_EDICION)) return;
   if (editando) { e.preventDefault(); coger(e); return; }
   if (e.target.closest("#mus-barra")) return;   // se está adelantando la canción
-  if (cEdicion.mantenerPresionado === false || !e.target.closest("#reloj, #widgets section, #tablero > *")) return;
+  if (cEdicion.mantenerPresionado === false || !e.target.closest("#reloj, #widgets section, .t-grid > *")) return;
   presion = { x: e.clientX, y: e.clientY };
   presion.espera = setTimeout(() => { presion = null; entrarEdicion(); coger(e); }, 650);
 }, true);
 
 addEventListener("mousemove", (e) => {
   if (presion && Math.hypot(e.clientX - presion.x, e.clientY - presion.y) > 8) { clearTimeout(presion.espera); presion = null; }
-  if (arrastre) arrastre.mover(e.clientX - arrastre.x, e.clientY - arrastre.y);
+  if (arrastre) { arrastre.movido = true; arrastre.mover(e.clientX - arrastre.x, e.clientY - arrastre.y); }
 }, true);
 
 addEventListener("mouseup", (e) => {
   clearTimeout(presion && presion.espera);
   presion = null;
+  // Al tocar la pantalla, Lively a veces manda el "apretar" donde estaba antes el puntero y el
+  // "soltar" donde está el dedo, sin nada en medio: eso no es arrastrar, no se mueve nada.
+  if (arrastre && !arrastre.movido && Math.hypot(e.clientX - arrastre.x, e.clientY - arrastre.y) > 25) e = { clientX: arrastre.x, clientY: arrastre.y };
   terminarArrastre(e);
 }, true);
 
@@ -307,6 +332,8 @@ function entrarEdicion() {
   document.body.classList.add("editando");
   $("ed-barra").hidden = false;
   pintarPanel();
+  pintarMonton();
+  pintarPaginasTablero();
 }
 
 async function salirEdicion() {
@@ -317,6 +344,9 @@ async function salirEdicion() {
   cancelarRestablecer();
   cerrarGaleria();
   cerrarAgregar();
+  pintarMonton();
+  limpiarPaginas();
+  pintarPaginasTablero();
   const conApps = await guardarApps();
   if (await guardar("diseno", diseno) && conApps) avisar("Guardado.", 2);
   else avisar(`No se pudo guardar: se perderá al reiniciar. Para guardarlo, ${SIN_AYUDANTE} Luego entra otra vez con el lápiz y pulsa Listo.`, 12);
@@ -324,8 +354,8 @@ async function salirEdicion() {
 
 // Vuelve a lo que dice config.js, solo en el modo que se está viendo. La foto no cambia.
 function restablecer() {
-  if (enTablero()) { diseno.tablero = {}; restablecerApps(); }
-  else { diseno.hora = {}; diseno.widgets = {}; }
+  if (enTablero()) { diseno.tablero = {}; delete diseno.paginas; paginaActual = 0; restablecerApps(); }
+  else { diseno.hora = {}; diseno.widgets = {}; delete diseno.monton; colocarMonton(); }
   delete diseno.fotos[claveFoto()];
   colocarTablero();
   colocarWidgets();

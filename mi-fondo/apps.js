@@ -3,7 +3,8 @@
    config.js) y comprueba que sea una app del menú Inicio. */
 "use strict";
 
-const MAX_APPS = 48;
+const MAX_APPS = 300;
+const enPrimera = (a) => !(Number(a.pagina) > 0);   // en la zona de íconos de la primera página
 // id "" = la app está escrita en config.js; si no, es su identificador en el menú Inicio.
 const appsConfig = (Array.isArray(cfg.apps) ? cfg.apps : []).filter((a) => a && a.nombre)
   .map((a) => ({ nombre: a.nombre, id: "", icono: a.icono || "" }));
@@ -15,8 +16,10 @@ const vistas = new Map();    // íconos pedidos al ayudante, mientras se edita
 // La lista guardada con "Listo", o null si nunca se tocó.
 function appsGuardadas() {
   if (!Array.isArray(guardado.apps)) return null;
-  return guardado.apps.filter((a) => esObjeto(a) && a.nombre).map((a) =>
-    a.id ? { nombre: String(a.nombre), id: String(a.id), icono: "" } : appsConfig.find((c) => c.nombre === a.nombre)).filter(Boolean);
+  return guardado.apps.filter((a) => esObjeto(a) && a.nombre).map((a) => {
+    const app = a.id ? { nombre: String(a.nombre), id: String(a.id), icono: "" } : appsConfig.find((c) => c.nombre === a.nombre);
+    return app && Number(a.pagina) > 0 ? { ...app, pagina: Math.round(Number(a.pagina)) } : app;
+  }).filter(Boolean);
 }
 
 // Sin nada guardado se usan las de config.js que estén instaladas. El ayudante lo mira y lo
@@ -51,9 +54,10 @@ function mostrarApps(lista) {
   for (const b of $("t-iconos").querySelectorAll("button")) b.remove();
   if (seMuestra("iconos")) {
     estilo("--i-tamano", puesto("iconos").tamano, "vh");
-    $("t-iconos").append(...apps.map(crearIcono));
+    $("t-iconos").append(...apps.filter(enPrimera).map(crearIcono));
   }
   repartirIconos();
+  if (typeof pintarAppsPaginas === "function") pintarAppsPaginas();
 }
 
 /* ---------- Que quepan todos ----------
@@ -61,11 +65,11 @@ function mostrarApps(lista) {
    ella, así que no tapan los widgets ni el dock. Si son muchísimos, se quitan los nombres. */
 function repartirIconos() {
   const p = puesto("iconos");
-  const n = Math.max(1, apps.length);
+  const n = Math.max(1, apps.filter(enPrimera).length);
   const espacio = cTablero.espacio ?? 2.4;
   const ancho = 100 * innerWidth / innerHeight;   // todo en % del alto de la pantalla
   const celda = Math.min(
-    (100 - (cTablero.arriba ?? 5.5) - (cfg.espacioDock ?? 14) - (FILAS - 1) * espacio) / FILAS,
+    (100 - (cTablero.arriba ?? 5.5) - (cfg.espacioDock ?? 14) - 3.6 - (FILAS - 1) * espacio) / FILAS,
     (ancho - 13 - (COLUMNAS - 1) * espacio) / COLUMNAS);
   const zonaAncho = p.ancho * (celda + espacio) - espacio;
   const zonaAlto = p.alto * (celda + espacio) - espacio;
@@ -202,22 +206,30 @@ function cogerIcono(e, boton) {
   empezarArrastre(e, {
     mover(dx, dy) {
       if (enQuitar) return;
+      const zona0 = apps.filter(enPrimera);
       const c = entre(Math.floor((medioX + dx) / zona.clientWidth * columnas), 0, columnas - 1);
       const f = entre(Math.floor((medioY + dy) / zona.clientHeight * filas), 0, filas - 1);
-      const destino = Math.min(f * columnas + c, apps.length - 1);
-      const actual = apps.indexOf(boton.app);
+      const destino = Math.min(f * columnas + c, zona0.length - 1);
+      const actual = zona0.indexOf(boton.app);
       if (destino !== actual) {
         tocarApps();
         conDeslizamiento(() => {
-          apps = [...apps];
-          apps.splice(destino, 0, ...apps.splice(actual, 1));
+          zona0.splice(destino, 0, ...zona0.splice(actual, 1));
+          apps = [...zona0, ...apps.filter((a) => !enPrimera(a))];
           const otros = [...zona.querySelectorAll("button")].filter((b) => b !== boton);
           zona.insertBefore(boton, otros[destino] || null);
         }, boton);
       }
       boton.style.translate = `${x0 + dx - boton.offsetLeft}px ${y0 + dy - boton.offsetTop}px`;
+      // Llevada al borde de la pantalla: a la página de al lado
+      if (typeof vigilarBorde === "function") vigilarBorde(arrastre.x + dx, (lado) => {
+        if (!pasarApp(boton.app, lado)) return;
+        if (arrastre) arrastre.soltar = null;
+        terminarArrastre({ clientX: 0, clientY: 0 });
+      });
     },
     soltar(dx, dy) {
+      if (typeof olvidarBorde === "function") olvidarBorde();
       boton.classList.remove("cogido");
       boton.style.translate = "";
       if (enQuitar && Math.hypot(dx, dy) < 12) quitarApp(boton);
@@ -229,7 +241,7 @@ function cogerIcono(e, boton) {
 async function guardarApps() {
   if (appsCambiadas) {
     // null = volver a la lista de config.js
-    const valor = guardado.apps === null ? null : apps.map(({ nombre, id }) => ({ nombre, id }));
+    const valor = guardado.apps === null ? null : apps.map(({ nombre, id, pagina }) => (Number(pagina) > 0 ? { nombre, id, pagina: Math.round(Number(pagina)) } : { nombre, id }));
     if (!await guardar("apps", valor, 30000)) return false;
     appsCambiadas = false;
     if (valor) { vistasFuera(); mostrarApps(appsGuardadas()); }   // ya con los íconos de la carpeta
@@ -354,6 +366,14 @@ async function agregarApp(a) {
   for (let i = 2; !nombre; i++) if (!usado(`${a.corto} ${i}`)) nombre = `${a.corto} ${i}`;
   tocarApps();
   const nueva = { nombre, id: a.id, icono: "" };
+  // Si se está viendo una página de apps con sitio, va ahí
+  if (typeof paginaActual === "number" && paginaActual >= 1 && !esBiblioteca(paginaActual)
+    && appsDePagina(paginaActual).length < casillasLibres(paginaActual).length) {
+    nueva.pagina = paginaActual;
+    apps = [...apps, nueva];
+    pintarAppsPaginas();
+    return;
+  }
   conDeslizamiento(() => {
     apps = [...apps, nueva];
     $("t-iconos").append(crearIcono(nueva));

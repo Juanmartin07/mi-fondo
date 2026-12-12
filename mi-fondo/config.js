@@ -261,6 +261,8 @@ const CONFIG = {
   avisos: {
     activo: false,              // viene apagado: cada persona decide
     segundos: 5,                // cuánto se queda cada aviso
+    abajo: true,                // modo reloj sin ventanas: abajo, como en la pantalla de bloqueo del iPad
+    silenciarLlamadas: true,    // con "No molestar": sin timbre de las apps de llamadas; luego "Llamada perdida"
   },
 
   // ---------- ESPACIO PARA EL DOCK ----------

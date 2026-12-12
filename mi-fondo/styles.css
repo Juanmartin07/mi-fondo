@@ -66,6 +66,7 @@
   --t-arriba: 5.5vh;
   --t-dock: 14vh;
   --t-barra: 0vh;           /* sitio para los botones del modo edición */
+  --t-puntos: 3.6vh;        /* sitio para los puntos de las páginas */
   --t-espacio: 2.4vh;
   --t-oscurecer: 0.35;
   --t-vidrio-oscuro: rgba(10, 18, 22, 0.5);
@@ -453,7 +454,7 @@ html, body {
   --realce: rgba(0, 0, 0, 0.1);
   --nube: #7f919c;
 }
-.tablero-claro #t-iconos .nombre { padding: 0.1em 0.6em; border-radius: 1em; background: rgba(255, 255, 255, 0.78); text-shadow: none; }
+.tablero-claro :is(#t-iconos, .t-apps) .nombre { padding: 0.1em 0.6em; border-radius: 1em; background: rgba(255, 255, 255, 0.78); text-shadow: none; }
 .tablero-claro #t-relojAnalogico .raya { stroke: rgba(0, 0, 0, 0.4); }
 .tablero-claro #t-relojAnalogico .raya.hora { stroke: currentColor; }
 .nube { fill: var(--nube); }
@@ -464,22 +465,39 @@ html, body {
   background: #000;
   opacity: var(--t-oscurecer);
 }
-/* Casillas cuadradas, lo más grandes posible sin pisar el dock ni los lados. */
+/* Casillas cuadradas, lo más grandes posible sin pisar el dock, los puntos ni los lados.
+   Cada página es una cuadrícula; están en fila y se ve la de --pag. */
 .modo-widgets #tablero {
   --celda: min(
-    (100vh - var(--t-arriba) - var(--t-dock) - var(--t-barra) - (var(--t-filas) - 1) * var(--t-espacio)) / var(--t-filas),
+    (100vh - var(--t-arriba) - var(--t-dock) - var(--t-barra) - var(--t-puntos) - (var(--t-filas) - 1) * var(--t-espacio)) / var(--t-filas),
     (100vw - 13vh - (var(--t-columnas) - 1) * var(--t-espacio)) / var(--t-columnas));
+  --pag: 0;
+  --arrastre: 0px;
+  display: block;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--t-color);
+  line-height: 1.25;
+}
+.t-pagina {
   position: absolute;
   top: var(--t-arriba);
   left: 50%;
-  transform: translateX(-50%);
+  width: calc(var(--t-columnas) * var(--celda) + (var(--t-columnas) - 1) * var(--t-espacio));
+  height: calc(var(--t-filas) * var(--celda) + (var(--t-filas) - 1) * var(--t-espacio));
+  transform: translateX(calc(-50% + (var(--i, 0) - var(--pag)) * 100vw + var(--arrastre)));
+  transition: transform 0.45s cubic-bezier(0.22, 0.8, 0.26, 1);
+}
+.t-grid {
   display: grid;
   grid-template-columns: repeat(var(--t-columnas), var(--celda));
   grid-template-rows: repeat(var(--t-filas), var(--celda));
   gap: var(--t-espacio);
-  color: var(--t-color);
-  line-height: 1.25;
 }
+.t-pagina > * { pointer-events: auto; }
+#tablero.sin-transicion .t-pagina { transition: none; }
 #tablero section {
   position: relative;
   container-type: size;      /* el contenido se mide según su tarjeta */
@@ -611,7 +629,7 @@ html, body {
   gap: calc(var(--lado) * 0.12);
   border-radius: 0;
 }
-#t-iconos .cuadro {
+:is(#t-iconos, .t-apps) .cuadro {
   position: relative;
   width: var(--lado);
   height: var(--lado);
@@ -626,14 +644,14 @@ html, body {
     0 0.6vh 2vh rgba(0, 0, 0, 0.28);
   transition: transform 0.15s ease-out;
 }
-#t-iconos button:hover .cuadro { transform: scale(1.07); }
-#t-iconos img { width: 70%; height: 70%; object-fit: contain; }
-#t-iconos .cuadro:has(img[hidden])::before {
+:is(#t-iconos, .t-apps) button:hover .cuadro { transform: scale(1.07); }
+:is(#t-iconos, .t-apps) img { width: 70%; height: 70%; object-fit: contain; }
+:is(#t-iconos, .t-apps) .cuadro:has(img[hidden])::before {
   content: attr(data-letra);
   font-size: calc(var(--lado) * 0.42);
   font-weight: 600;
 }
-#t-iconos .nombre {
+:is(#t-iconos, .t-apps) .nombre {
   max-width: calc(90cqw / var(--i-columnas));
   overflow: hidden;
   text-overflow: ellipsis;
@@ -645,8 +663,8 @@ html, body {
 
 #t-iconos.sin-nombres .nombre { display: none; }
 #tablero #t-iconos.sin-nombres button { --lado: min(var(--i-tamano), 80cqh / var(--i-filas), 72cqw / var(--i-columnas)); }
-#t-iconos .llena img { width: 100%; height: 100%; border-radius: 24%; }
-#t-iconos .quitar { display: none; }
+:is(#t-iconos, .t-apps) .llena img { width: 100%; height: 100%; border-radius: 24%; }
+:is(#t-iconos, .t-apps) .quitar { display: none; }
 
 /* Batería en anillo */
 #t-bateria .contenido {
@@ -961,7 +979,7 @@ html, body {
   cursor: nwse-resize;
 }
 .editando #tablero .tirador { right: 0.7vh; bottom: 0.7vh; z-index: 3; }   /* por dentro: la tarjeta recorta lo que sale */
-.editando :is(#reloj, #widgets section, #tablero > *) { cursor: grab; }
+.editando :is(#reloj, #widgets section, #tablero .t-grid > *) { cursor: grab; }
 #marco-hora { position: absolute; pointer-events: none; }
 .modo-widgets #marco-hora { display: none; }
 .editando #marco-hora {
@@ -970,17 +988,18 @@ html, body {
   border-radius: 2vh;
   cursor: grab;
 }
-.editando :is(#widgets section, #tablero > *) { animation: temblar 0.32s ease-in-out infinite alternate; }
-.editando :is(#widgets section, #tablero > *):nth-child(even) { animation-delay: -0.17s; animation-direction: alternate-reverse; }
+.editando :is(#widgets section, #tablero .t-grid > *) { animation: temblar 0.32s ease-in-out infinite alternate; }
+.editando :is(#widgets section, #tablero .t-grid > *):nth-child(even) { animation-delay: -0.17s; animation-direction: alternate-reverse; }
 .editando :is(#widgets section, #tablero section):hover { transform: none; }
 .editando :is(#widgets section, #tablero section) { box-shadow: 0 0 0 0.2vh rgba(255, 255, 255, 0.75), 0 0.8vh 2.6vh rgba(0, 0, 0, 0.28) !important; }
-.editando :is(#widgets section, #tablero > *) > :not(.tirador) { pointer-events: none; }
-.editando.modo-widgets #tablero { --t-barra: 8vh; }   /* los botones no tapan nada */
+.editando :is(#widgets section, #tablero section, #t-iconos) > :not(.tirador) { pointer-events: none; }
+.editando.modo-widgets #tablero { --t-barra: 8vh; }
+.editando #t-puntos { bottom: calc(var(--t-dock) + 7.4vh); }   /* los botones no tapan nada */
 .editando #tablero #t-iconos > button { pointer-events: auto; cursor: grab; transform: none; }
-.editando #t-iconos button:hover .cuadro { transform: none; }
+.editando :is(#t-iconos, .t-apps) button:hover .cuadro { transform: none; }
 .editando #tablero #t-iconos > button.cogido { z-index: 4; }
-.editando #t-iconos button.cogido .cuadro { transform: scale(1.12); opacity: 0.9; }
-.editando #t-iconos .quitar {
+.editando :is(#t-iconos, .t-apps) button.cogido .cuadro { transform: scale(1.12); opacity: 0.9; }
+.editando :is(#t-iconos, .t-apps) .quitar {
   display: block;
   position: absolute;
   top: -1.1vh;
@@ -992,14 +1011,14 @@ html, body {
   box-shadow: 0 0.2vh 0.7vh rgba(0, 0, 0, 0.5);
   cursor: pointer;
 }
-.editando #t-iconos .quitar::before { content: ""; position: absolute; inset: -0.5vh; }   /* zona de clic más cómoda */
-.editando #t-iconos .quitar::after { content: ""; position: absolute; left: 25%; top: 43%; width: 50%; height: 14%; border-radius: 1vh; background: #1c1c1e; }
-.editando #t-iconos .quitar:hover { background: #ffffff; }
+.editando :is(#t-iconos, .t-apps) .quitar::before { content: ""; position: absolute; inset: -0.5vh; }   /* zona de clic más cómoda */
+.editando :is(#t-iconos, .t-apps) .quitar::after { content: ""; position: absolute; left: 25%; top: 43%; width: 50%; height: 14%; border-radius: 1vh; background: #1c1c1e; }
+.editando :is(#t-iconos, .t-apps) .quitar:hover { background: #ffffff; }
 .editando #tablero .cogida { z-index: 5; opacity: 0.85; animation: none; transition: none; }
 .editando #tablero #t-iconos { border-radius: var(--t-esquinas); box-shadow: 0 0 0 0.2vh rgba(255, 255, 255, 0.4); }
 .editando :is(#w-musica, #t-musica) { box-shadow: none !important; }
 .editando #musica { box-shadow: 0 0 0 0.2vh rgba(255, 255, 255, 0.75) !important; }
-.arrastrando :is(#widgets section, #tablero > *) { animation-play-state: paused; }
+.arrastrando :is(#widgets section, #tablero .t-grid > *) { animation-play-state: paused; }
 @keyframes temblar { from { rotate: -0.35deg; } to { rotate: 0.35deg; } }
 
 #ed-barra, #ed-panel { color: #ffffff; font-size: 1.8vh; background: rgba(20, 29, 33, 0.96); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 1vh 4vh rgba(0, 0, 0, 0.5); }
@@ -1171,7 +1190,7 @@ html, body {
   background: rgb(from var(--vidrio-color) r g b / calc(alpha * var(--va-widgets) + (1 - alpha) * var(--vp-widgets)));
   backdrop-filter: blur(calc(var(--vidrio-desenfoque) * var(--vb-widgets))) saturate(1.4);
 }
-#tablero section, #t-iconos .cuadro {
+#tablero section, :is(#t-iconos, .t-apps) .cuadro {
   background: rgb(from var(--t-vidrio) r g b / calc(alpha * var(--va-widgets) + (1 - alpha) * var(--vp-widgets)));
   backdrop-filter: blur(calc(var(--t-desenfoque) * var(--vb-widgets))) saturate(1.5);
 }
@@ -1208,3 +1227,282 @@ html, body {
 .aj-boton-fila button { border: 0; font: inherit; font-size: 1.45vh; color: #fff; background: rgba(255, 255, 255, 0.14); padding: 1vh 1.8vh; border-radius: 1.2vh; }
 #ajustes.viendo #aj-cuerpo { scrollbar-color: transparent transparent; }
 #ajustes #aj-ventana > *, #ajustes #aj-campos > *, #ajustes #aj-cuerpo > * { transition: opacity 0.15s; }
+
+/* ==================== PÁGINAS DEL MODO WIDGETS ==================== */
+/* Apps de las páginas que siguen: una por casilla. */
+.t-apps > button {
+  --lado: min(var(--celda) * 0.62, var(--celda) - 2.9vh);
+  place-self: center;
+  display: grid;
+  justify-items: center;
+  gap: calc(var(--lado) * 0.12);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.t-apps .nombre { max-width: calc(var(--celda) + var(--t-espacio) * 0.8); }
+.editando .t-apps > button { cursor: grab; }
+.editando .t-apps > button.cogido { z-index: 4; }
+/* Al llevar algo al borde: se ilumina el lado al que se pasará */
+#tablero.borde-izq::before, #tablero.borde-der::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 5vw;
+  background: linear-gradient(to right, rgba(255, 255, 255, 0.28), transparent);
+}
+#tablero.borde-izq::before { left: 0; }
+#tablero.borde-der::before { right: 0; transform: scaleX(-1); }
+
+/* Puntos: en qué página estás. Grandes de tocar, aunque el punto se vea pequeño. */
+#t-puntos {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--t-dock) + 0.2vh);
+  transform: translateX(-50%);
+  display: flex;
+  gap: 0.2vh;
+  padding: 0 1vh;
+  border-radius: 3vh;
+  z-index: 3;
+}
+#t-puntos .punto {
+  width: 3.4vh;
+  height: 3.4vh;
+  padding: 0;
+  border: 0;
+  background: none;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+#t-puntos .punto::before {
+  content: "";
+  width: 1vh;
+  height: 1vh;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.45);
+  box-shadow: 0 0 0.6vh rgba(0, 0, 0, 0.45);
+  transition: background 0.2s, transform 0.2s;
+}
+#t-puntos .punto:hover::before { transform: scale(1.3); }
+#t-puntos .punto.actual::before { background: #ffffff; transform: scale(1.4); }
+/* la última es la biblioteca: un cuadrito, como en el iPad */
+#t-puntos .punto-biblioteca::before { border-radius: 0.25vh; }
+#ed-agregar-pagina, #ed-quitar-pagina { white-space: nowrap; }
+
+/* ---------- Biblioteca de apps ---------- */
+#biblioteca {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2vh;
+  --carpeta: min(calc((var(--t-filas) * var(--celda) + (var(--t-filas) - 1) * var(--t-espacio) - 9vh) / 2 - 4vh), 27vh);
+}
+#bib-buscar-caja { position: relative; display: flex; align-items: center; gap: 0.8vh; z-index: 2; }
+#tablero #bib-buscar {
+  width: min(60vh, 70vw);
+  height: 5vh;
+  display: flex;
+  align-items: center;
+  gap: 1vh;
+  padding: 0 1.8vh;
+  border: 0;
+  border-radius: 1.6vh;
+  color: var(--t-color);
+  font: inherit;
+  font-size: 2vh;
+  background: rgb(from var(--t-vidrio) r g b / calc(alpha * var(--va-widgets) + (1 - alpha) * var(--vp-widgets)));
+  backdrop-filter: blur(calc(var(--t-desenfoque) * var(--vb-widgets))) saturate(1.5);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 0.6vh 2vh rgba(0, 0, 0, 0.25);
+  cursor: text;
+}
+#bib-buscar svg { width: 2.4vh; height: 2.4vh; flex: none; opacity: 0.75; }
+#bib-texto.vacio { opacity: 0.7; }
+#tablero #bib-borrar { width: 4vh; height: 4vh; border: 0; border-radius: 50%; font-size: 2.4vh; color: var(--t-color); background: rgba(255, 255, 255, 0.18); cursor: pointer; }
+#bib-teclas {
+  position: absolute;
+  top: 6vh;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 0.6vh;
+  padding: 1vh;
+  border-radius: 2vh;
+  background: rgba(30, 30, 34, 0.82);
+  backdrop-filter: blur(20px);
+}
+#bib-teclas div { display: flex; justify-content: center; gap: 0.6vh; }
+#tablero #bib-teclas button { min-width: 4.6vh; height: 4.6vh; border: 0; border-radius: 1vh; color: #fff; font: inherit; font-size: 2vh; background: rgba(255, 255, 255, 0.16); cursor: pointer; }
+#tablero #bib-teclas button.ancha { min-width: 18vh; }
+#bib-teclas button:active { background: rgba(255, 255, 255, 0.35); }
+#bib-zona { flex: 1; min-height: 0; width: 100%; display: grid; place-items: start center; }
+.bib-nota { margin-top: 6vh; font-size: 2.2vh; opacity: 0.85; text-align: center; }
+.bib-carpetas { display: grid; grid-template-columns: repeat(4, var(--carpeta)); gap: 2.2vh 5vh; }
+.bib-carpeta { display: grid; justify-items: center; gap: 0.8vh; }
+.bib-vidrio {
+  width: var(--carpeta);
+  height: var(--carpeta);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: calc(var(--carpeta) * 0.08);
+  padding: calc(var(--carpeta) * 0.1);
+  border-radius: calc(var(--carpeta) * 0.2);
+  background: rgb(from var(--t-vidrio) r g b / calc(alpha * var(--va-widgets) + (1 - alpha) * var(--vp-widgets)));
+  backdrop-filter: blur(calc(var(--t-desenfoque) * var(--vb-widgets))) saturate(1.5);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 0.8vh 2.6vh rgba(0, 0, 0, 0.28);
+}
+.bib-vidrio .bib-app .bib-nombre { display: none; }
+.bib-vidrio .bib-app .bib-cuadro { width: 100%; height: 100%; }
+#tablero .bib-titulo { border: 0; background: none; color: inherit; font: inherit; font-size: 1.8vh; font-weight: 600; cursor: pointer; text-shadow: 0 0.1vh 0.6vh rgba(0, 0, 0, 0.6); }
+.bib-app { display: grid; justify-items: center; align-content: start; gap: 0.6vh; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; min-width: 0; }
+.bib-cuadro {
+  position: relative;
+  width: 7.4vh;
+  height: 7.4vh;
+  display: grid;
+  place-items: center;
+  border-radius: 24%;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+.bib-cuadro img { width: 78%; height: 78%; object-fit: contain; }
+.bib-cuadro i { position: absolute; font-style: normal; font-weight: 600; font-size: 2.8vh; }
+.bib-app:hover .bib-cuadro { transform: scale(1.06); }
+.bib-nombre { max-width: 11vh; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.6vh; font-weight: 600; text-shadow: 0 0.1vh 0.6vh rgba(0, 0, 0, 0.7); }
+#tablero .bib-mas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 8%;
+  padding: 6%;
+  border: 0;
+  border-radius: 24%;
+  background: rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+}
+.bib-mas span { position: relative; display: grid; place-items: center; border-radius: 24%; background: rgba(255, 255, 255, 0.14); overflow: hidden; min-width: 0; min-height: 0; }
+.bib-mas img { width: 82%; height: 82%; object-fit: contain; }
+.bib-mas i { position: absolute; font-style: normal; font-size: 1.2vh; font-weight: 600; }
+.bib-resultados {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 12vh);
+  justify-content: center;
+  gap: 2.4vh 1.4vh;
+  width: min(110vh, 90vw);
+  max-height: 100%;
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+.bib-carpeta-abierta {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(14px);
+  animation: aparecer 0.22s ease-out;
+  color: #fff;
+}
+.bib-carpeta-caja {
+  display: grid;
+  justify-items: center;
+  gap: 2.4vh;
+  padding: 3.6vh 3vh;
+  border-radius: 4vh;
+  max-height: calc(100vh - var(--t-dock) - 8vh);
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 1.4vh 4vh rgba(0, 0, 0, 0.35);
+}
+.bib-carpeta-caja > b { font-size: 3vh; }
+.bib-carpeta-caja .bib-resultados { width: min(88vh, 80vw); max-height: calc(100vh - var(--t-dock) - 22vh); }
+@keyframes aparecer { from { opacity: 0; transform: scale(0.96); } }
+
+/* ==================== MONTÓN DE NOTIFICACIONES (modo reloj) ====================
+   Como la pantalla de bloqueo del iPad: vidrio claro, esquinas muy redondas. */
+#monton {
+  --va: var(--va-avisos, 1);
+  --vp: var(--vp-avisos, 0);
+  position: absolute;
+  z-index: 6;
+  width: min(64vh, 92vw);
+  transform: translateX(-50%);
+  color: #101012;
+  font-size: 1.85vh;
+  line-height: 1.3;
+  text-shadow: 0 0 0.6em rgba(255, 255, 255, calc(var(--vs-avisos, 0.22) * 1.4));
+  cursor: pointer;
+  user-select: none;
+}
+.modo-widgets #monton { display: none; }
+#monton .mo-tarjeta, #monton .mo-detras, #monton .mo-cabeza .mo-boton {
+  background: rgba(246, 246, 250, calc(0.5 * var(--va) + 0.45 * var(--vp)));
+  backdrop-filter: blur(calc(26px * var(--vb-avisos, 1))) saturate(1.8);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35), 0 0.6vh 2.2vh rgba(0, 0, 0, 0.18);
+}
+#monton .mo-tarjeta {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1.4vh;
+  padding: 1.5vh 1.8vh;
+  border-radius: 2.6vh;
+  transition: translate 0.22s ease-out, opacity 0.22s ease-out;
+}
+#monton .mo-icono {
+  position: relative;
+  flex: none;
+  width: 4.8vh;
+  height: 4.8vh;
+  display: grid;
+  place-items: center;
+  border-radius: 1.2vh;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.6);
+}
+#monton .mo-icono::before { content: attr(data-letra); position: absolute; font-weight: 700; font-size: 2.2vh; color: #3a3a3c; }
+#monton .mo-icono img { position: relative; width: 100%; height: 100%; object-fit: contain; }
+#monton .mo-textos { flex: 1; min-width: 0; display: grid; gap: 0.2vh; }
+#monton .mo-arriba { display: flex; align-items: baseline; gap: 1vh; }
+#monton .mo-titulo { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
+#monton .mo-hora { flex: none; font-size: 0.82em; color: rgba(16, 16, 18, 0.55); }
+#monton .mo-texto { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: rgba(16, 16, 18, 0.82); }
+#monton .mo-perdida { display: flex; align-items: center; gap: 0.5vh; color: rgba(16, 16, 18, 0.82); }
+#monton .mo-perdida svg { width: 1.9vh; height: 1.9vh; fill: #ff3b30; flex: none; }
+#monton .mo-vacio { justify-content: center; opacity: 0.85; border: 0.2vh dashed rgba(255, 255, 255, 0.7); }
+/* Cerrado: la más nueva delante y, detrás, las demás asomando un poco más estrechas */
+#monton .mo-pila { display: grid; }
+#monton .mo-pila > .mo-tarjeta { z-index: 3; }
+#monton .mo-detras {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: 1vh;
+  margin: -1.6vh auto 0;
+  padding: 2.2vh 2vh 0.9vh;
+  border-radius: 0 0 2.4vh 2.4vh;
+  font-size: 0.9em;
+  color: rgba(16, 16, 18, 0.8);
+}
+#monton .mo-detras1 { width: 95%; z-index: 2; background: rgba(240, 240, 245, calc(0.42 * var(--va) + 0.42 * var(--vp))); }
+#monton .mo-detras2 { width: 90%; z-index: 1; justify-content: center; background: rgba(236, 236, 242, calc(0.34 * var(--va) + 0.4 * var(--vp))); }
+#monton .mo-linea { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#monton .mo-linea b { font-weight: 650; }
+/* Abierto */
+#monton.abierto { cursor: default; }
+#monton .mo-cabeza { display: flex; align-items: center; gap: 1vh; margin-bottom: 1vh; color: #fff; text-shadow: 0 0.1vh 0.6vh rgba(0, 0, 0, 0.6); }
+#monton .mo-cabeza > b { flex: 1; font-size: 2.6vh; font-weight: 700; }
+#monton .mo-boton { border: 0; border-radius: 2vh; padding: 0.7vh 1.6vh; font: inherit; font-size: 0.9em; font-weight: 600; color: #101012; cursor: pointer; text-shadow: none; }
+#monton .mo-lista { display: grid; gap: 1.2vh; overflow: hidden auto; scrollbar-width: none; overscroll-behavior: contain; }
+#monton .mo-grupo { display: grid; gap: 0.7vh; }
+#monton .mo-grupo-titulo { display: flex; align-items: center; justify-content: space-between; padding: 0 1vh; color: #fff; font-weight: 650; text-shadow: 0 0.1vh 0.6vh rgba(0, 0, 0, 0.6); }
+#monton .mo-quitar-grupo { width: 3vh; height: 3vh; padding: 0; border-radius: 50%; background: rgba(246, 246, 250, 0.6); font-size: 2vh; line-height: 1; }
+#monton .mo-lista .mo-tarjeta { cursor: pointer; }
+.editando #monton { cursor: grab; animation: temblar 0.32s ease-in-out infinite alternate; }
+.editando #monton * { pointer-events: none; }

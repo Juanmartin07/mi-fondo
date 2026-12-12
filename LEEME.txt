@@ -51,6 +51,15 @@ Si cerraste el icono, busca "Mi fondo" en el menú Inicio.
     el de los cuadros cambia entre el reloj gigante y los widgets;
     el lápiz entra en el modo edición.
 - Clic en un ícono: abre la app.
+- PÁGINAS (modo widgets), como en el iPad: los puntitos de encima del dock
+  dicen en qué página estás (el más brillante). Para cambiar: clic en un
+  punto, arrastra a un lado con el mouse o con el dedo (pantalla táctil),
+  desliza con dos dedos en el touchpad o usa las flechas ← → del teclado.
+  (El touchpad, el dedo y las flechas funcionan con el escritorio delante.)
+- La última página es la BIBLIOTECA DE APPS: todas las apps de tu laptop en
+  carpetas (Social, Productividad, Creatividad, Juegos...). Clic en una
+  carpeta para verla entera; arriba, el buscador. Solo abre aplicaciones del
+  menú Inicio: ni documentos, ni carpetas, ni páginas web.
 - Música: pon algo en Spotify, YouTube... y usa los botones del widget.
 - Clic en el widget de foto: elige una foto. Con "+ Agregar foto" eliges
   fotos de tu laptop (también las HEIC del iPhone, si Windows sabe leerlas).
@@ -83,6 +92,10 @@ Si cerraste el icono, busca "Mi fondo" en el menú Inicio.
      escribiendo (o con las letras de la pantalla) y haz clic en la que quieras.
    - El "–" de la esquina de un ícono lo quita de ahí (no desinstala la app).
    - Arrastra los íconos para cambiarlos de orden.
+   - Para llevar una app (o un widget) a otra página, arrástrala hasta el
+     borde de la pantalla y espera un momento.
+   - "+ Página" crea una página; "Quitar página" la quita (lo que tenía pasa
+     a la página de antes).
 6. "Ajustes": abre todos los ajustes.
 7. Pulsa "Listo" para guardar.
 
@@ -100,21 +113,32 @@ Ajustes > Vidrio.
 - "Restablecer el vidrio" lo deja como viene. Pulsa "Guardar" para quedarte con los cambios.
 - Las letras llevan una sombra suave para que siempre se lean.
 
-AVISOS ARRIBA, COMO EN EL IPHONE (opcional)
--------------------------------------------
-Ajustes > Avisos > "Avisos arriba". Viene apagado.
-- Las notificaciones de Windows (WhatsApp, correo, Chrome...) salen arriba en
-  el centro, aunque tengas ventanas abiertas, sin quitarte lo que estás haciendo.
-- Se van solas a los pocos segundos o deslizándolas hacia arriba. Con un clic
-  se abre la app (o el centro de notificaciones de Windows).
-- No salen con "No molestar", en pantalla completa, en juegos ni con la laptop
-  bloqueada.
+AVISOS DE NOTIFICACIONES, COMO EN EL IPAD (opcional)
+----------------------------------------------------
+Ajustes > Avisos > "Avisos de notificaciones". Viene apagado.
+- Modo reloj y ninguna ventana tapando el fondo: las notificaciones de Windows
+  (WhatsApp, correo, Chrome...) se quedan ABAJO, como en la pantalla de
+  bloqueo del iPad, agrupadas, hasta que las veas. Un clic abre el montón;
+  otro clic en una abre la app; arrastrarla a un lado la borra; "Borrar
+  todas" las borra todas. No tapa la hora ni los widgets (se puede mover con
+  el lápiz).
+- Modo widgets, o si hay cualquier ventana abierta tapando el fondo: salen
+  ARRIBA en el centro, sin quitarte lo que estás haciendo, y se van solas o
+  deslizándolas hacia arriba. Las que no viste te esperan abajo.
+- Con "No molestar", en pantalla completa, en juegos o con la laptop
+  bloqueada no sale nada arriba ni suena: se guardan abajo.
+- Llamadas con "No molestar" (WhatsApp, Teams, Enlace Móvil, Discord...): no
+  sale nada y Mi fondo baja a cero SOLO el sonido de esa app (Spotify y lo
+  demás siguen igual). Nunca cuelga ni rechaza: solo no molesta. Al quitar
+  "No molestar" vuelve su sonido y te dice quién llamó y a qué hora
+  ("Llamada perdida"). Se puede apagar en Ajustes > Avisos.
+- Se guardan como mucho 50 y se borran solas a las 24 horas.
 - Mientras está activado, Windows no muestra su aviso de abajo a la derecha
   (para que no salgan dobles). El historial (Windows + N) sigue igual. Al
   apagarlo, al cerrar Mi fondo o al desinstalarlo, todo vuelve a como estaba.
 - Las alarmas del Reloj, Enlace Móvil, Teams y los avisos del propio Windows
   siguen saliendo como siempre, porque tienen botones (contestar, posponer).
-- Todo pasa en tu laptop: nada se envía a internet.
+- Todo se queda en tu laptop: nada se envía a internet.
 "Restablecer" deja todo como al principio. En los widgets, también las apps.
 
 

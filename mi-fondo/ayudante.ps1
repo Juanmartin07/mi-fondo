@@ -203,18 +203,23 @@ function Set-Guardado($clave, $valor) {
 # Guarda la cuadricula de apps. Todas tienen que ser apps del menu Inicio o de config.js.
 function Save-Apps($dato) {
     if ($null -eq $dato.valor) { Set-Guardado 'apps' $null; return $true }   # volver a config.js
-    if ($dato.valor -isnot [array] -or $dato.valor.Count -gt 48) { return $false }
+    if ($dato.valor -isnot [array] -or $dato.valor.Count -gt 400) { return $false }
     $deConfig = @(Get-ListaApps | ForEach-Object { $_.Nombre })
     $antes = @((Get-Guardado)['apps'] | Where-Object { $_ } | ForEach-Object { [string]$_.id })   # si desinstalaste una, no impide guardar
     $vistos = @{}
     $lista = New-Object Collections.ArrayList
     foreach ($a in $dato.valor) {
         if ($a.nombre -isnot [string] -or $a.id -isnot [string] -or $a.nombre.Length -lt 1 -or $a.nombre.Length -gt 120) { return $false }
+        # pagina: 0 = la zona de iconos de la primera pagina; 1, 2... = las paginas de apps que siguen
+        $pagina = 0
+        if ($null -ne $a.pagina) { if ($a.pagina -isnot [int] -and $a.pagina -isnot [long]) { return $false }; $pagina = [int]$a.pagina; if ($pagina -lt 0 -or $pagina -gt 30) { return $false } }
         if ($vistos.ContainsKey($a.nombre)) { return $false }
         $vistos[$a.nombre] = $true
         if ($a.id -eq '') { if ($a.nombre -cnotin $deConfig) { return $false } }
         elseif (-not (Test-AppMenu $a.id) -and $a.id -cnotin $antes) { return $false }
-        $null = $lista.Add([ordered]@{ nombre = $a.nombre; id = $a.id })
+        $item = [ordered]@{ nombre = $a.nombre; id = $a.id }
+        if ($pagina) { $item.pagina = $pagina }
+        $null = $lista.Add($item)
     }
     Set-Guardado 'apps' $lista.ToArray()
     foreach ($a in $lista) {
@@ -720,9 +725,38 @@ while ($servidor.IsListening) {
                 if (Test-AppMenu $id) {
                     Initialize-Icono
                     $bytes = [MiFondo.Icono]::Sacar("shell:AppsFolder\$id", 256)
+                    # se guarda para la Biblioteca de apps: la proxima vez sale al momento
+                    try { $null = New-Item -ItemType Directory -Force -Path $carpetaIconos; $f = Join-Path $carpetaIconos (Get-ArchivoIcono '' $id); if (-not (Test-Path -LiteralPath $f)) { [IO.File]::WriteAllBytes($f, $bytes) } } catch { }
                     $respuesta.ContentType = 'image/png'
                     $respuesta.OutputStream.Write($bytes, 0, $bytes.Length)
                 }
+                else { $respuesta.StatusCode = 404 }
+            }
+            elseif ($pedido.HttpMethod -eq 'POST' -and $ruta -eq 'avisos') {
+                # El monton de avisos (modo reloj): borrar, borrar todas o abrir la app de uno.
+                # Solo se pasa la orden al icono de Mi fondo, que es quien tiene los avisos.
+                $lector = New-Object IO.StreamReader($pedido.InputStream, [Text.Encoding]::UTF8)
+                $d = $null; try { $d = $lector.ReadToEnd() | ConvertFrom-Json } catch { }
+                $orden = $null
+                $bueno = { param($x) $x -is [string] -and $x -match '^[a-f0-9]{16}$' }
+                if ($d -and $d.accion -ceq 'todas') { $orden = [ordered]@{ accion = 'todas' } }
+                elseif ($d -and $d.accion -ceq 'abrir' -and (& $bueno $d.id)) { $orden = [ordered]@{ accion = 'abrir'; id = $d.id } }
+                elseif ($d -and $d.accion -ceq 'borrar' -and $d.ids -is [array] -and $d.ids.Count -ge 1 -and $d.ids.Count -le 60 -and -not ($d.ids | Where-Object { -not (& $bueno $_) })) { $orden = [ordered]@{ accion = 'borrar'; ids = @($d.ids) } }
+                if (-not $orden) { $respuesta.StatusCode = 400 }
+                else {
+                    $carpetaOrdenes = Join-Path $datos 'avisos-ordenes'
+                    $null = New-Item -ItemType Directory -Force -Path $carpetaOrdenes
+                    $nombre = '{0:D19}-{1}.json' -f [DateTime]::UtcNow.Ticks, (Get-Random -Maximum 99999)
+                    [IO.File]::WriteAllText((Join-Path $carpetaOrdenes "$nombre.tmp"), (ConvertTo-Json $orden -Compress))
+                    Move-Item -LiteralPath (Join-Path $carpetaOrdenes "$nombre.tmp") (Join-Path $carpetaOrdenes $nombre)
+                    $respuesta.StatusCode = 204
+                }
+            }
+            elseif ($pedido.HttpMethod -eq 'POST' -and $ruta -eq 'abrir-menu') {
+                # Biblioteca de apps: abre una app del menu Inicio (solo aplicaciones: ni documentos, ni carpetas, ni enlaces)
+                $lector = New-Object IO.StreamReader($pedido.InputStream, [Text.Encoding]::UTF8)
+                $id = $null; try { $id = [string]($lector.ReadToEnd() | ConvertFrom-Json).id } catch { }
+                if ($id -and (Test-AppMenu $id)) { Start-Process -FilePath "shell:AppsFolder\$id"; $respuesta.StatusCode = 204 }
                 else { $respuesta.StatusCode = 404 }
             }
             elseif ($pedido.HttpMethod -eq 'POST' -and $ruta -eq 'guardar') {

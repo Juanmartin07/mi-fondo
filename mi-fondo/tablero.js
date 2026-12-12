@@ -53,7 +53,9 @@ function puesto(nombre) {
     p.alto = numero(movido.alto, Math.min(minimo[1], FILAS), FILAS, p.alto);
     p.columna = numero(movido.columna, 1, Math.max(1, COLUMNAS - p.ancho + 1), p.columna);
     p.fila = numero(movido.fila, 1, Math.max(1, FILAS - p.alto + 1), p.fila);
+    p.pagina = Math.round(numero(movido.pagina, 0, 8, 0));   // en qué página está (0 = la primera)
   }
+  p.pagina = p.pagina || 0;
   return p;
 }
 const seMuestra = (nombre) => puesto(nombre).mostrar !== false;
@@ -66,6 +68,7 @@ function colocarTablero() {
     tarjeta.style.gridArea = `${p.fila} / ${p.columna} / span ${p.alto} / span ${p.ancho}`;
   }
   repartirIconos();
+  if (typeof pintarPaginasTablero === "function") pintarPaginasTablero();
   if (enTablero()) ajustarFrase();
 }
 
@@ -105,6 +108,8 @@ function ponerModo(nuevo) {
     encajarWidgets();
     pintarColores();
   }
+  if (typeof pintarMonton === "function") { pintarMonton(); leerMonton(); }
+  if (typeof pintarPaginasTablero === "function") pintarPaginasTablero();
 }
 
 $("boton-modo").hidden = cBoton.mostrar === false;

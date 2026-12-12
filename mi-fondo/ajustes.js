@@ -106,9 +106,11 @@ const SECCIONES = [
     { r: "frase.autor", n: "Autor de la frase (opcional)", t: "texto" },
   ] },
   { id: "vidrio", titulo: "Vidrio", nota: "El punto del medio es como se ve ahora. A la izquierda, más transparente o con menos desenfoque; a la derecha, más opaco o con más desenfoque. Mientras mueves una barra, este panel se aparta para que veas el cambio en vivo. Las letras llevan una sombra suave para que siempre se lean.", campos: camposVidrio() },
-  { id: "avisos", titulo: "Avisos", nota: "Las notificaciones de Windows (WhatsApp, correo…) salen arriba en el centro, como en el iPhone, aunque tengas ventanas abiertas. Se van solas o deslizándolas hacia arriba; con un clic se abre la app. No salen con «No molestar», en pantalla completa ni en juegos. Mientras esté activado, Windows no muestra su aviso de abajo a la derecha, pero el historial de notificaciones (Windows + N) sigue igual. Todo pasa en tu laptop: nada se envía a internet. Necesita que Mi fondo esté abierto (el ícono junto al reloj).", campos: [
-    { r: "avisos.activo", n: "Avisos arriba, como en el iPhone", t: "si" },
-    { r: "avisos.segundos", n: "Segundos que se queda cada aviso", t: "num", min: 2, max: 15, paso: 1 },
+  { id: "avisos", titulo: "Avisos", nota: "Las notificaciones de Windows (WhatsApp, correo…). En el modo reloj, sin ventanas tapando el fondo, se quedan abajo como en la pantalla de bloqueo del iPad hasta que las veas: un clic abre el montón, otro clic abre la app, deslizar a un lado la borra. En el modo widgets, o si hay alguna ventana abierta, salen arriba en el centro y se van solas. Con «No molestar», en pantalla completa o en juegos no sale nada arriba: se guardan abajo. Se guardan como mucho 50 y se borran solas a las 24 horas. Mientras esté activado, Windows no muestra su aviso de abajo a la derecha, pero el historial (Windows + N) sigue igual. Todo se queda en tu laptop: nada se envía a internet. Necesita que Mi fondo esté abierto (el ícono junto al reloj).", campos: [
+    { r: "avisos.activo", n: "Avisos de notificaciones", t: "si" },
+    { r: "avisos.abajo", n: "En el modo reloj, guardarlas abajo como en el iPad", t: "si", si: (b) => b.avisos && b.avisos.activo === true },
+    { r: "avisos.silenciarLlamadas", n: "Con «No molestar», silenciar las llamadas (WhatsApp, Teams, Enlace Móvil…) y avisarme luego de las perdidas", t: "si", si: (b) => b.avisos && b.avisos.activo === true },
+    { r: "avisos.segundos", n: "Segundos que se queda el aviso de arriba", t: "num", min: 2, max: 15, paso: 1, si: (b) => b.avisos && b.avisos.activo === true },
   ] },
   { id: "profundidad", titulo: "Profundidad", campos: [{ r: "", t: "recortador" }] },
   { id: "acerca", titulo: "Actualizaciones", campos: [{ r: "", t: "acerca" }] },
@@ -248,6 +250,7 @@ function cambiar(c, valor) {
   escribirEn(aj.borrador, c.r, valor);
   aj.cambiados.add(c.r);
   if (c.r === "vidrio.separado") { aplicarVidrio(aj.borrador.vidrio); setTimeout(pintarSeccion, 0); }
+  if (c.r === "avisos.activo") setTimeout(pintarSeccion, 0);
 }
 
 /* ---------- Vidrio en vivo ---------- */

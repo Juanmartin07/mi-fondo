@@ -22,7 +22,7 @@ function vidrioDe(parte, v) {
 
 function aplicarVidrio(v) {
   const raiz = document.documentElement.style;
-  for (const parte of ["widgets", "musica", "centro"]) {
+  for (const parte of ["widgets", "musica", "centro", "avisos"]) {
     const x = vidrioDe(parte, v);
     raiz.setProperty(`--va-${parte}`, x.escala.toFixed(3));
     raiz.setProperty(`--vp-${parte}`, x.opaco.toFixed(3));
