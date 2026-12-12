@@ -35,6 +35,8 @@ namespace MiFondo
     class Aviso
     {
         public string Aumid, App, Titulo, Texto, Id = Monton.NuevoId();
+        public string Clave = "";         // la app, para Ajustes > Notificaciones (las del telefono: "tel:whatsapp")
+        public bool Telefono;             // llego por Enlace Movil (copia de una notificacion del telefono)
         public DateTime Hora = DateTime.Now;
         public bool PuedeBanner = true;   // la persona no quito el aviso de esa app en Windows
         public Bitmap Icono;
@@ -58,7 +60,10 @@ namespace MiFondo
         readonly Gestos gestos = new Gestos();
         readonly System.Windows.Forms.Timer vigiaNoMolestar = new System.Windows.Forms.Timer();
         bool noMolestar;
-        readonly List<Aviso> perdidas = new List<Aviso>();   // llamadas mientras estaba "No molestar"
+        readonly List<Aviso> perdidas = new List<Aviso>();
+        readonly List<Aviso> recientes = new List<Aviso>();   // las de los ultimos minutos, para no repetir
+        HashSet<string> apagadas = new HashSet<string>();     // Ajustes > Notificaciones: apps que no muestran nada
+        readonly AppsVistas appsVistas = new AppsVistas();   // llamadas mientras estaba "No molestar"
         FileSystemWatcher vigiaOrdenes;
         readonly string carpetaOrdenes = Path.Combine(Programa.Datos, "avisos-ordenes");
         UserNotificationListener lector;
@@ -158,11 +163,17 @@ namespace MiFondo
                 try { d = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(f, Encoding.UTF8)); }
                 catch (IOException) { continue; }       // aun se esta escribiendo: llegara otro aviso
                 catch { }
+                // Una orden vieja (de antes de arrancar, por ejemplo durante una actualizacion) ya no vale:
+                // asi nunca se borra nada que la persona no acabe de pedir.
+                bool vieja = false;
+                try { vieja = (DateTime.UtcNow - File.GetCreationTimeUtc(f)).TotalSeconds > 120; } catch { }
                 try { File.Delete(f); } catch { }
                 if (d == null) continue;
                 object acc, ids, id;
                 d.TryGetValue("accion", out acc);
                 string accion = Convert.ToString(acc);
+                Registro("orden del monton: " + accion + (vieja ? " (vieja: no se hace)" : ""));
+                if (vieja) continue;
                 if (accion == "todas") monton.QuitarTodas();
                 else if (accion == "borrar" && d.TryGetValue("ids", out ids) && ids is System.Collections.ArrayList)
                     monton.Quitar(((System.Collections.ArrayList)ids).Cast<object>().Select(x => Convert.ToString(x)));
@@ -198,16 +209,20 @@ namespace MiFondo
                 if (!File.Exists(ruta)) { vidrioT = vidrioD = 0; return; }
                 Dictionary<string, object> g = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(ruta, Encoding.UTF8));
                 Dictionary<string, object> aj = Hijo(g, "ajustes");
-                // Ajustes > Vidrio: lo general mas lo de los avisos (si se ajusta por separado). 0 = como viene.
+                // Ajustes > Vidrio (lo general) mas Ajustes > Notificaciones (su vidrio). 0 = como viene.
                 Dictionary<string, object> vi = Hijo(aj, "vidrio");
-                object sep;
-                Dictionary<string, object> pa = vi != null && vi.TryGetValue("separado", out sep) && sep is bool && (bool)sep ? Hijo(vi, "avisos") : null;
+                Dictionary<string, object> pa = Hijo(vi, "avisos");   // las notificaciones tienen siempre su propio vidrio (Ajustes > Notificaciones)
                 vidrioT = Math.Max(-1, Math.Min(1, Numero(vi, "transparencia") + Numero(pa, "transparencia")));
                 vidrioD = Math.Max(-1, Math.Min(1, Numero(vi, "desenfoque") + Numero(pa, "desenfoque")));
                 object md;
                 modo = g != null && g.TryGetValue("modo", out md) && Convert.ToString(md) == "widgets" ? "widgets" : "reloj";
                 Dictionary<string, object> av = Hijo(aj, "avisos");
                 abajo = true; silenciar = true;
+                HashSet<string> ap = new HashSet<string>();
+                object lap;
+                if (av != null && av.TryGetValue("apagadas", out lap) && lap is System.Collections.ArrayList)
+                    foreach (object o in (System.Collections.ArrayList)lap) if (o is string) ap.Add((string)o);
+                apagadas = ap;
                 if (av == null) return;
                 object x;
                 if (av.TryGetValue("activo", out x) && x is bool) si = (bool)x;
@@ -505,6 +520,7 @@ namespace MiFondo
                 a.Texto = string.Join("\n", textos.Skip(1).ToArray());
                 if (a.Texto == "" && a.Titulo != a.App) { a.Texto = a.Titulo; a.Titulo = ""; }
                 a.Icono = Icono(u, aumid);
+                Monton.Preparar(a);
                 return a;
             }
             catch { return null; }
@@ -516,6 +532,19 @@ namespace MiFondo
         void Poner(Aviso a)
         {
             if (!activo) return;
+            if (string.IsNullOrEmpty(a.Clave)) Monton.Preparar(a);
+            appsVistas.Apuntar(a);
+            if (apagadas.Contains(a.Clave)) return;                  // la persona la apago en Ajustes
+            // La misma notificacion por dos caminos (WhatsApp y Enlace Movil, Chrome y la app del telefono...): una sola vez.
+            recientes.RemoveAll(x => Math.Abs((a.Hora - x.Hora).TotalMinutes) > 3);
+            Aviso igual = recientes.FirstOrDefault(x => Monton.Repetida(a, x));
+            if (igual != null)
+            {
+                if (a.Telefono || !igual.Telefono) return;           // ya llego por la app de la laptop
+                monton.Quitar(new[] { igual.Id });                   // primero llego la del telefono: se queda la de la laptop
+                recientes.Remove(igual);
+            }
+            recientes.Add(a);
             bool dnd = NoMolestarActivo();
             bool llamada = dnd && Silencio.EsDeLlamadas(a.Aumid, a.App) && LLAMADA.IsMatch((a.Titulo ?? "") + " " + (a.Texto ?? ""));
             if (llamada)

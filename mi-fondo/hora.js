@@ -440,7 +440,7 @@ function dibujarVidrio({ ctx, nuevaCapa, trazar, pegar, caja, margen, alto, ppp 
   }
   if (fotoPantalla) {
     const ajuste = window.vidrioHora || { borroso: 1 };     // Ajustes > Vidrio
-    detras.filter = `blur(${(alto * (0.0014 + 0.045 * vidrio ** 1.5) * ppp * ajuste.borroso).toFixed(2)}px) saturate(1.12)`;
+    detras.filter = `blur(${(alto * (0.006 + 0.11 * vidrio ** 1.2) * ppp * ajuste.borroso).toFixed(2)}px) saturate(1.12)`;
     detras.drawImage(fotoPantalla, (margen - caja.left) * ppp, (margen - caja.top) * ppp, innerWidth * ppp, innerHeight * ppp);
     try { foto = detras.getImageData(0, 0, w, h).data; } catch (e) { /* fuera de Lively no deja leerla */ }
   }

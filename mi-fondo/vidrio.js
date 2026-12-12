@@ -7,7 +7,8 @@ const PARTES_VIDRIO = ["hora", "widgets", "musica", "centro", "avisos"];
 
 function vidrioDe(parte, v) {
   v = v || {};
-  const p = v.separado === true && v[parte] ? v[parte] : {};
+  // Las notificaciones tienen siempre su propio vidrio (Ajustes > Notificaciones), sumado al general
+  const p = (v.separado === true || parte === "avisos") && v[parte] ? v[parte] : {};
   const lim = (x) => Math.max(-1, Math.min(1, Number(x) || 0));
   const t = lim(lim(v.transparencia) + lim(p.transparencia));
   const d = lim(lim(v.desenfoque) + lim(p.desenfoque));

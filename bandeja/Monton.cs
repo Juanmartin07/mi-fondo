@@ -56,7 +56,7 @@ namespace MiFondo
             string icono = GuardarIcono(a);
             Dictionary<string, object> x = new Dictionary<string, object>();
             x["id"] = a.Id; x["app"] = a.App ?? ""; x["aumid"] = a.Aumid ?? ""; x["titulo"] = a.Titulo ?? ""; x["texto"] = a.Texto ?? "";
-            x["hora"] = Ms(a.Hora); x["icono"] = icono; x["tipo"] = tipo;
+            x["hora"] = Ms(a.Hora); x["icono"] = icono; x["tipo"] = tipo; x["clave"] = a.Clave ?? ""; x["telefono"] = a.Telefono;
             lock (cerrojo) { lista.Insert(0, x); }
             Podar();
         }
@@ -95,6 +95,58 @@ namespace MiFondo
 
         public bool Tiene(string id) { return AumidDe(id) != null; }
 
+        // ---------- Repetidas ----------
+        // Enlace Movil copia las notificaciones del telefono: titulo = la app del telefono ("WhatsApp"),
+        // primera linea = quien escribe, el resto = el mensaje. Se dejan como las demas.
+        public static void Preparar(Aviso a)
+        {
+            a.Clave = a.Aumid ?? "";
+            if (!(a.Aumid ?? "").StartsWith("Microsoft.YourPhone_", StringComparison.OrdinalIgnoreCase)) return;
+            string app = Limpio(a.Titulo);
+            string[] lineas = (a.Texto ?? "").Split('\n');
+            if (app == "" || lineas.Length < 2 || Limpio(lineas[0]) == "") return;   // avisos propios de Enlace Movil
+            a.Telefono = true;
+            a.Clave = "tel:" + app.ToLowerInvariant();
+            a.App = app + " · teléfono";
+            a.Titulo = Limpio(lineas[0]);
+            a.Texto = string.Join("\n", lineas.Skip(1).ToArray()).Trim();
+        }
+
+        static readonly Regex INVISIBLES = new Regex("[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]");
+        static string Limpio(string s) { return Regex.Replace(INVISIBLES.Replace(s ?? "", ""), "\\s+", " ").Trim(); }
+        static string Norma(string s) { return Regex.Replace(Limpio(s).ToLowerInvariant().Replace("~", ""), "(\\.\\.\\.|…)$", "").Trim(); }
+
+        // El mensaje en si: la ultima linea, sin el "Nombre: " de los grupos.
+        static string Cuerpo(Aviso a)
+        {
+            string[] l = (a.Texto ?? "").Split('\n');
+            string c = l[l.Length - 1];
+            int i = c.IndexOf(": ", StringComparison.Ordinal);
+            if (i > 0 && i < 40) c = c.Substring(i + 2);
+            return Norma(c);
+        }
+
+        static HashSet<string> Partes(Aviso a)
+        {
+            HashSet<string> p = new HashSet<string>();
+            p.Add(Norma(a.Titulo));
+            foreach (string l in (a.Texto ?? "").Split('\n')) { p.Add(Norma(l)); foreach (string t in l.Split(new[] { ": " }, StringSplitOptions.None)) p.Add(Norma(t)); }
+            p.Remove("");
+            return p;
+        }
+
+        public static bool Repetida(Aviso a, Aviso b)
+        {
+            if (Math.Abs((a.Hora - b.Hora).TotalMinutes) > 3) return false;
+            string ca = Cuerpo(a), cb = Cuerpo(b);
+            if (ca == "" || cb == "") return false;
+            bool mismo = ca == cb || (Math.Min(ca.Length, cb.Length) >= 12 && (ca.StartsWith(cb) || cb.StartsWith(ca)));
+            if (!mismo) return false;
+            if (a.Aumid == b.Aumid && a.Telefono == b.Telefono) return Norma(a.Titulo) == Norma(b.Titulo);   // la misma app: repetida exacta
+            string ta = Norma(a.Titulo), tb = Norma(b.Titulo);
+            return ta == tb || Partes(b).Contains(ta) || Partes(a).Contains(tb);
+        }
+
         void Guardar()
         {
             string json;
@@ -123,6 +175,41 @@ namespace MiFondo
                 return nombre;
             }
             catch { return ""; }
+        }
+    }
+
+    // ==================== Apps que han mandado notificaciones (para Ajustes > Notificaciones) ====================
+    class AppsVistas
+    {
+        readonly string archivo = Path.Combine(Programa.Datos, "avisos-apps.json");
+        readonly Dictionary<string, Dictionary<string, object>> apps = new Dictionary<string, Dictionary<string, object>>();
+        public AppsVistas()
+        {
+            try
+            {
+                if (!File.Exists(archivo)) return;
+                Dictionary<string, object> d = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(archivo, Encoding.UTF8));
+                object l;
+                if (d != null && d.TryGetValue("apps", out l) && l is System.Collections.ArrayList)
+                    foreach (object o in (System.Collections.ArrayList)l) { Dictionary<string, object> x = o as Dictionary<string, object>; if (x != null && x.ContainsKey("clave")) apps[Convert.ToString(x["clave"])] = x; }
+            }
+            catch { }
+        }
+        public void Apuntar(Aviso a)
+        {
+            if (string.IsNullOrEmpty(a.Clave)) return;
+            string nombre = a.App ?? "";
+            Dictionary<string, object> x;
+            if (apps.TryGetValue(a.Clave, out x) && Convert.ToString(x["nombre"]) == nombre) return;
+            apps[a.Clave] = new Dictionary<string, object> { { "clave", a.Clave }, { "nombre", nombre }, { "aumid", a.Aumid ?? "" } };
+            while (apps.Count > 80) apps.Remove(apps.Keys.First());
+            try
+            {
+                string json = new JavaScriptSerializer().Serialize(new Dictionary<string, object> { { "apps", apps.Values.ToList() } });
+                File.WriteAllText(archivo + ".tmp", json, new UTF8Encoding(false));
+                if (File.Exists(archivo)) File.Replace(archivo + ".tmp", archivo, null); else File.Move(archivo + ".tmp", archivo);
+            }
+            catch { }
         }
     }
 
@@ -372,7 +459,59 @@ namespace MiFondo
         int dedoX, dedoY;
         DateTime dedoT;
 
-        public Gestos() { proc = Recibir; }
+        public Gestos()
+        {
+            proc = Recibir;
+            // Donde esta el monton de avisos (lo dice la pagina): se mira cada medio segundo, fuera del gancho
+            reloj = new System.Threading.Timer(delegate { LeerZona(); }, null, 500, 500);
+            relojRueda = new System.Threading.Timer(delegate { EscribirRueda(); }, null, 40, 40);
+        }
+
+        // ---------- El monton de avisos (modo reloj): ruedita, touchpad y dedo = subir / bajar ----------
+        readonly System.Threading.Timer reloj;
+        readonly string archivoZona = Path.Combine(Programa.Datos, "monton-zona.json");
+        DateTime zonaFecha = DateTime.MinValue;
+        volatile int[] zona;      // x, y, ancho, alto en pixeles de la pantalla; null = no se ve
+        bool dedoEnMonton;
+        // Ruedita, touchpad y dedo sobre el monton: se suman aqui y se apuntan en datos\monton-rueda.json,
+        // que la pagina lee. Asi no hace falta mandar teclas (que irian a la ventana activa, si es otra).
+        long rueda, ruedaEscrita;
+        readonly System.Threading.Timer relojRueda;
+        readonly string archivoRueda = Path.Combine(Programa.Datos, "monton-rueda.json");
+
+        void EscribirRueda()
+        {
+            long r = System.Threading.Interlocked.Read(ref rueda);
+            if (r == ruedaEscrita) return;
+            ruedaEscrita = r;
+            try { File.WriteAllText(archivoRueda, "{\"total\":" + r + "}"); } catch { ruedaEscrita = long.MinValue; }
+        }
+
+        void LeerZona()
+        {
+            try
+            {
+                if (!File.Exists(archivoZona)) { zona = null; return; }
+                DateTime f = File.GetLastWriteTimeUtc(archivoZona);
+                // la pagina lo repite cada pocos segundos: si deja de hacerlo (fondo cerrado), ya no cuenta
+                if ((DateTime.UtcNow - f).TotalSeconds > 30) { zona = null; zonaFecha = DateTime.MinValue; return; }
+                if (f == zonaFecha) return;
+                zonaFecha = f;
+                Dictionary<string, object> d = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(archivoZona));
+                int[] z = { Convert.ToInt32(d["x"]), Convert.ToInt32(d["y"]), Convert.ToInt32(d["w"]), Convert.ToInt32(d["h"]) };
+                zona = z[2] > 0 && z[3] > 0 ? z : null;
+            }
+            catch { }
+        }
+
+        bool EnMonton(int x, int y)
+        {
+            int[] z = zona;
+            if (Widgets || z == null) return false;
+            return x >= z[0] && x < z[0] + z[2] && y >= z[1] && y < z[1] + z[3];
+        }
+
+
 
         public bool Activo { get { return gancho != IntPtr.Zero; } }
         public bool Widgets;   // touchpad y deslizar el dedo solo pasan paginas en el modo widgets
@@ -406,7 +545,7 @@ namespace MiFondo
                     DatoRaton d = (DatoRaton)Marshal.PtrToStructure(l, typeof(DatoRaton));
                     // Windows marca asi el "mouse" que sale de tocar la pantalla
                     bool tactil = ((long)d.extra & 0xFFFFFF80L) == 0xFF515780L;
-                    if (tactil && m == 0x0201) { dedo = SobreElFondo(d.x, d.y); dedoX = d.x; dedoY = d.y; dedoT = DateTime.Now; }
+                    if (tactil && m == 0x0201) { dedo = SobreElFondo(d.x, d.y); dedoEnMonton = dedo && EnMonton(d.x, d.y); dedoX = d.x; dedoY = d.y; dedoT = DateTime.Now; }
                     else if (tactil && m == 0x0202 && dedo)
                     {
                         dedo = false;
@@ -420,12 +559,31 @@ namespace MiFondo
                             // despues de que Windows termine con el toque
                             System.Threading.ThreadPool.QueueUserWorkItem(delegate { System.Threading.Thread.Sleep(40); ClicEn(x, y); });
                         }
+                        else if (dedoEnMonton && Math.Abs(dy) > 30 && Math.Abs(dy) > Math.Abs(dx) * 1.2)
+                        {
+                            // deslizar el dedo arriba/abajo sobre el monton: la lista sigue al dedo
+                            // (un "paso" de ruedita = 6 % del alto de la pantalla)
+                            int alto = System.Windows.Forms.Screen.PrimaryScreen.Bounds.Height;
+                            System.Threading.Interlocked.Add(ref rueda, (long)(dy * 120.0 / (alto * 0.06)));
+                        }
                         else if (Widgets && Math.Abs(dx) > ancho * 0.07 && Math.Abs(dx) > Math.Abs(dy) * 1.5 && (DateTime.Now - dedoT).TotalMilliseconds < 1500
                             && Ventanas.EsEscritorio(Ventanas.GetForegroundWindow()))
                         {
                             byte tecla = (byte)(dx < 0 ? 0x27 : 0x25);   // dedo a la izquierda = pagina siguiente, como en el iPad
                             keybd_event(tecla, 0, 1, UIntPtr.Zero); keybd_event(tecla, 0, 3, UIntPtr.Zero);
                         }
+                    }
+                }
+                else if (codigo >= 0 && (m == 0x020E || m == 0x020A) && !Widgets)
+                {
+                    // Modo reloj: sobre el monton, la ruedita (y el touchpad) suben y bajan por las notificaciones.
+                    // Se la queda Mi fondo: no hace nada mas.
+                    DatoRaton d = (DatoRaton)Marshal.PtrToStructure(l, typeof(DatoRaton));
+                    // (aunque la ventana activa sea otra: la ruedita va a lo que hay debajo del cursor)
+                    if (EnMonton(d.x, d.y) && SobreElFondo(d.x, d.y))
+                    {
+                        if (m == 0x020A) System.Threading.Interlocked.Add(ref rueda, (short)((d.datos >> 16) & 0xFFFF));
+                        return (IntPtr)1;
                     }
                 }
                 else if (codigo >= 0 && Widgets && (m == 0x020E || m == 0x020A))

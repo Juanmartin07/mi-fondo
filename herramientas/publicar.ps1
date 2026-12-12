@@ -43,7 +43,11 @@ if (-not $existe) {
 }
 
 # 3. La version, con el instalador y su firma
-& gh release create "v$Version" $exe "$exe.firma" --repo $repo --title "Mi fondo $Version" --notes $Notas
+# Las notas van en un archivo: con comillas dentro, pasarlas directo se rompe en PowerShell 5
+$archivoNotas = Join-Path $env:TEMP "mi-fondo-notas-$Version.md"
+[IO.File]::WriteAllText($archivoNotas, $Notas, (New-Object Text.UTF8Encoding $false))
+& gh release create "v$Version" $exe "$exe.firma" --repo $repo --title "Mi fondo $Version" --notes-file $archivoNotas
+Remove-Item -LiteralPath $archivoNotas -ErrorAction SilentlyContinue
 if ($LASTEXITCODE) { throw 'No se pudo crear la version en GitHub' }
 Write-Host ''
 Write-Host "Publicado: https://github.com/$repo/releases/tag/v$Version" -ForegroundColor Green

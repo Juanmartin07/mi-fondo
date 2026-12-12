@@ -279,7 +279,7 @@ function coger(e) {
   const t = e.target.closest(".t-grid > section, .t-grid > #t-iconos");
   const app = e.target.closest("#t-iconos button");
   const appPagina = e.target.closest(".t-apps > button");
-  if (e.target.closest("#monton")) return cogerMonton(e);
+  if (e.target.closest("#monton")) return cogerMonton(e, Boolean(e.target.closest(".mo-tirador")));
   if (app) return cogerIcono(e, app);
   if (appPagina) return cogerAppPagina(e, appPagina);
   if (t) return cogerPieza(e, t, tamano);
@@ -296,8 +296,7 @@ addEventListener("mousedown", (e) => {
   if (editando) { e.preventDefault(); coger(e); return; }
   if (e.target.closest("#mus-barra")) return;   // se está adelantando la canción
   if (cEdicion.mantenerPresionado === false || !e.target.closest("#reloj, #widgets section, .t-grid > *")) return;
-  presion = { x: e.clientX, y: e.clientY };
-  presion.espera = setTimeout(() => { presion = null; entrarEdicion(); coger(e); }, 650);
+  presion = { x: e.clientX, y: e.clientY, t: performance.now() };
 }, true);
 
 addEventListener("mousemove", (e) => {
@@ -306,8 +305,12 @@ addEventListener("mousemove", (e) => {
 }, true);
 
 addEventListener("mouseup", (e) => {
-  clearTimeout(presion && presion.espera);
+  const p = presion;
   presion = null;
+  if (p && !editando && Math.hypot(e.clientX - p.x, e.clientY - p.y) <= 8) {
+    const dura = performance.now() - p.t;
+    if (dura >= 650 && dura <= 2500) { entrarEdicion(); return; }
+  }
   // Al tocar la pantalla, Lively a veces manda el "apretar" donde estaba antes el puntero y el
   // "soltar" donde está el dedo, sin nada en medio: eso no es arrastrar, no se mueve nada.
   if (arrastre && !arrastre.movido && Math.hypot(e.clientX - arrastre.x, e.clientY - arrastre.y) > 25) e = { clientX: arrastre.x, clientY: arrastre.y };

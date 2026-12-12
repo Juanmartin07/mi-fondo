@@ -106,15 +106,25 @@ const SECCIONES = [
     { r: "frase.autor", n: "Autor de la frase (opcional)", t: "texto" },
   ] },
   { id: "vidrio", titulo: "Vidrio", nota: "El punto del medio es como se ve ahora. A la izquierda, más transparente o con menos desenfoque; a la derecha, más opaco o con más desenfoque. Mientras mueves una barra, este panel se aparta para que veas el cambio en vivo. Las letras llevan una sombra suave para que siempre se lean.", campos: camposVidrio() },
-  { id: "avisos", titulo: "Avisos", nota: "Las notificaciones de Windows (WhatsApp, correo…). En el modo reloj, sin ventanas tapando el fondo, se quedan abajo como en la pantalla de bloqueo del iPad hasta que las veas: un clic abre el montón, otro clic abre la app, deslizar a un lado la borra. En el modo widgets, o si hay alguna ventana abierta, salen arriba en el centro y se van solas. Con «No molestar», en pantalla completa o en juegos no sale nada arriba: se guardan abajo. Se guardan como mucho 50 y se borran solas a las 24 horas. Mientras esté activado, Windows no muestra su aviso de abajo a la derecha, pero el historial (Windows + N) sigue igual. Todo se queda en tu laptop: nada se envía a internet. Necesita que Mi fondo esté abierto (el ícono junto al reloj).", campos: [
+  { id: "avisos", titulo: "Notificaciones", nota: "Las notificaciones de Windows (WhatsApp, correo…). En el modo reloj, sin ventanas tapando el fondo, se quedan abajo como en la pantalla de bloqueo del iPad hasta que las veas: al pasar el cursor por encima se despliegan solas y se recorren con la ruedita, el touchpad o el dedo; un clic abre la app y deslizar a un lado la borra. En el modo widgets, o si hay alguna ventana abierta, salen arriba en el centro y se van solas. Con «No molestar», en pantalla completa o en juegos no sale nada arriba: se guardan abajo. Si el mismo mensaje llega por dos caminos (por ejemplo WhatsApp y Enlace Móvil), sale una sola vez. Se guardan como mucho 50 y se borran solas a las 24 horas. Mientras esté activado, Windows no muestra su aviso de abajo a la derecha, pero el historial (Windows + N) sigue igual. Todo se queda en tu laptop: nada se envía a internet. Necesita que Mi fondo esté abierto (el ícono junto al reloj).", campos: [
     { r: "avisos.activo", n: "Avisos de notificaciones", t: "si" },
-    { r: "avisos.abajo", n: "En el modo reloj, guardarlas abajo como en el iPad", t: "si", si: (b) => b.avisos && b.avisos.activo === true },
-    { r: "avisos.silenciarLlamadas", n: "Con «No molestar», silenciar las llamadas (WhatsApp, Teams, Enlace Móvil…) y avisarme luego de las perdidas", t: "si", si: (b) => b.avisos && b.avisos.activo === true },
-    { r: "avisos.segundos", n: "Segundos que se queda el aviso de arriba", t: "num", min: 2, max: 15, paso: 1, si: (b) => b.avisos && b.avisos.activo === true },
+    { r: "avisos.abajo", n: "En el modo reloj, guardarlas abajo como en el iPad", t: "si", si: conAvisos },
+    { r: "avisos.silenciarLlamadas", n: "Con «No molestar», silenciar las llamadas (WhatsApp, Teams, Enlace Móvil…) y avisarme luego de las perdidas", t: "si", si: conAvisos },
+    { r: "avisos.segundos", n: "Segundos que se queda el aviso de arriba", t: "num", min: 2, max: 15, paso: 1, si: conAvisos },
+    { t: "subtitulo", n: "El montón de abajo", ayuda: "Mientras mueves una barra, este panel se aparta para que veas el cambio. Su sitio y su tamaño también se cambian con el lápiz.", si: conAvisos },
+    { r: "avisos.tamano", n: "Tamaño", t: "num", min: 0.7, max: 1.5, paso: 0.05, vivo: true, si: conAvisos },
+    { r: "avisos.ancho", n: "Ancho máximo", t: "num", min: 34, max: 95, paso: 1, u: " %", vivo: true, si: conAvisos },
+    { r: "avisos.tarjetas", n: "Tarjetas que se ven antes de agruparlas", t: "num", min: 1, max: 4, paso: 1, vivo: true, si: conAvisos },
+    { r: "vidrio.avisos.transparencia", n: "Transparencia del vidrio", t: "vidrio", izq: "Muy transparente", der: "Muy opaco", parte: "avisos", si: conAvisos },
+    { r: "vidrio.avisos.desenfoque", n: "Desenfoque del vidrio", t: "vidrio", izq: "Poco", der: "Mucho", parte: "avisos", si: conAvisos },
+    { t: "subtitulo", n: "Qué apps muestran notificaciones", ayuda: "Salen las apps que ya te han mandado alguna. Las que apagues no salen ni arriba ni abajo.", si: conAvisos },
+    { r: "avisos.apagadas", t: "appsAvisos", si: conAvisos },
   ] },
   { id: "profundidad", titulo: "Profundidad", campos: [{ r: "", t: "recortador" }] },
   { id: "acerca", titulo: "Actualizaciones", campos: [{ r: "", t: "acerca" }] },
 ];
+
+function conAvisos(b) { return Boolean(b.avisos && b.avisos.activo === true); }
 
 function camposVidrio() {
   const separado = (b) => leer(b, "vidrio.separado") === true;
@@ -128,7 +138,6 @@ function camposVidrio() {
     ["widgets", "Widgets", "Los del modo reloj y los de la cuadrícula."],
     ["musica", "Reproductor de música", "Con el estilo «Vidrio» del reproductor."],
     ["centro", "Centro de control", "Al mover estas barras se abre el centro de control para verlo."],
-    ["avisos", "Avisos de arriba", "Al mover estas barras sale un aviso de ejemplo arriba."],
   ]) c.push({ t: "subtitulo", n: nombre, ayuda, si: separado }, ...barras("vidrio." + p, nombre, p, separado));
   c.push({ t: "restablecerVidrio" });
   return c;
@@ -198,6 +207,7 @@ function abrirAjustes(seccion) {
 function cerrarAjustes() {
   aj.abierto = false;
   aplicarVidrio(CFG.vidrio);      // lo que se probó sin guardar, se deshace
+  if (typeof ajustesMonton === "function") { ajustesMonton(CFG.avisos); pintarMonton(); }
   clearInterval(aj.esperaRecortador);
   $("ajustes").classList.remove("abierto");
   setTimeout(() => { if (!aj.abierto) $("ajustes").hidden = true; }, 220);
@@ -257,6 +267,7 @@ function cambiar(c, valor) {
 function vidrioEnVivo(c) {
   aplicarVidrio(aj.borrador.vidrio);
   if (c.parte === "general" || c.parte === "avisos") avisoDePrueba();
+  if (c.parte === "avisos" && typeof pintarMonton === "function") pintarMonton();
 }
 // Un aviso de ejemplo arriba (lo muestra el ícono de Mi fondo) con el vidrio que se está probando.
 function avisoDePrueba() {
@@ -275,12 +286,15 @@ function empezarVistaVidrio(caja, c) {
   const f = caja.closest(".aj-fila");
   if (f) f.classList.add("moviendo");
   if (c.parte === "centro" && $("centro").hidden) { aj.centroAbierto = true; abrirCentro(); }
+  // El montón de notificaciones, con unas de ejemplo si no hay ninguna
+  if ((c.parte === "avisos" || c.vivo) && typeof montonDeMuestra === "function") { ajustesMonton(aj.borrador.avisos); montonDeMuestra(true); }
 }
 function terminarVistaVidrio() {
   document.body.classList.remove("arrastrando");
   $("ajustes").classList.remove("viendo");
   for (const f of document.querySelectorAll("#aj-campos .moviendo")) f.classList.remove("moviendo");
   if (aj.centroAbierto) { aj.centroAbierto = false; cerrarCentro(); }
+  if (typeof montonDeMuestra === "function" && mo.muestra) montonDeMuestra(false);
   if (typeof pintarPronto === "function") pintarPronto();   // la hora otra vez con todo el detalle
 }
 function restablecerVidrio() {
@@ -342,8 +356,12 @@ function pintarCampo(c) {
       const muestra = document.createElement("output");
       const decimales = String(c.paso).split(".")[1]?.length || 0;
       const ver = () => { muestra.textContent = Number(r.value).toFixed(decimales) + (c.u || ""); };
-      r.addEventListener("input", () => { cambiar(c, Number(r.value)); ver(); });
-      arrastrarRango(r);
+      r.addEventListener("input", () => {
+        cambiar(c, Number(r.value)); ver();
+        if (c.vivo && typeof ajustesMonton === "function") { ajustesMonton(aj.borrador.avisos); pintarMonton(); }
+      });
+      if (c.vivo) arrastrarRango(r, () => empezarVistaVidrio(caja, c), terminarVistaVidrio);
+      else arrastrarRango(r);
       ver();
       caja.append(r, muestra);
       break;
@@ -426,10 +444,48 @@ function pintarCampo(c) {
       break;
     }
     case "ciudad": return pintarCiudad(c);
+    case "appsAvisos": return pintarAppsAvisos(c);
     case "recortador": return pintarRecortador();
     case "acerca": return pintarAcerca();
   }
   return fila(c, caja);
+}
+
+/* ---------- Qué apps muestran notificaciones ----------
+   La lista la apunta el ícono de Mi fondo (datos/avisos-apps.json) con las que han mandado alguna. */
+function pintarAppsAvisos(c) {
+  const caja = document.createElement("div");
+  caja.className = "aj-apps-avisos";
+  caja.textContent = "Buscando las apps…";
+  (async () => {
+    const apps = new Map();
+    try {
+      const r = await fetch("datos/avisos-apps.json", { cache: "no-store" });
+      if (r.ok) for (const a of (await r.json()).apps || []) if (a && typeof a.clave === "string" && a.clave) apps.set(a.clave, String(a.nombre || a.clave));
+    } catch (e) { /* todavía ninguna */ }
+    if (typeof mo === "object") for (const a of mo.lista) if (a.clave && !apps.has(a.clave)) apps.set(a.clave, limpio(a.app) || a.clave);
+    caja.replaceChildren();
+    if (!apps.size) { caja.textContent = "Todavía no ha llegado ninguna notificación."; return; }
+    const lista = [...apps].sort((x, y) => x[1].localeCompare(y[1], "es"));
+    for (const [clave, nombre] of lista) {
+      const apagadas = () => (Array.isArray(leer(aj.borrador, c.r)) ? leer(aj.borrador, c.r) : []);
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "aj-interruptor";
+      b.setAttribute("role", "switch");
+      const pintar = () => b.setAttribute("aria-checked", String(!apagadas().includes(clave)));
+      b.addEventListener("click", () => {
+        const l = apagadas().filter((x) => x !== clave);
+        if (b.getAttribute("aria-checked") === "true") l.push(clave);
+        cambiar(c, l);
+        pintar();
+      });
+      pintar();
+      caja.append(fila({ n: nombre }, b));
+    }
+    requestAnimationFrame(pintarPaginas);
+  })();
+  return caja;
 }
 
 /* ---------- Colores ---------- */

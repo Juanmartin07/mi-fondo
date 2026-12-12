@@ -257,12 +257,16 @@ const CONFIG = {
   },
 
   // ---------- AVISOS ARRIBA (como en el iPhone) ----------
-  // Las notificaciones de Windows salen arriba en el centro. Se activa en Ajustes > Avisos.
+  // Las notificaciones de Windows salen arriba en el centro. Se activa en Ajustes > Notificaciones.
   avisos: {
     activo: false,              // viene apagado: cada persona decide
     segundos: 5,                // cuánto se queda cada aviso
     abajo: true,                // modo reloj sin ventanas: abajo, como en la pantalla de bloqueo del iPad
     silenciarLlamadas: true,    // con "No molestar": sin timbre de las apps de llamadas; luego "Llamada perdida"
+    tamano: 1,                  // tamaño del montón de abajo (0.7 a 1.5)
+    ancho: 58,                  // ancho máximo del montón (en % del alto de la pantalla)
+    tarjetas: 1,                // tarjetas enteras antes de agruparlas (1 a 4)
+    apagadas: [],               // apps que no muestran notificaciones (se eligen en Ajustes)
   },
 
   // ---------- ESPACIO PARA EL DOCK ----------

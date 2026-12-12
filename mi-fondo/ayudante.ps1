@@ -662,6 +662,18 @@ while ($servidor.IsListening) {
                     $respuesta.StatusCode = 204
                 }
             }
+            elseif ($pedido.HttpMethod -eq 'POST' -and $ruta -eq 'monton-zona') {
+                # Donde esta el monton de avisos en la pantalla (en pixeles): el icono de Mi fondo pasa ahi
+                # la ruedita del mouse, el touchpad y el dedo como "subir / bajar". Solo cuatro numeros.
+                $lector = New-Object IO.StreamReader($pedido.InputStream, [Text.Encoding]::UTF8)
+                $d = $null; try { $d = $lector.ReadToEnd() | ConvertFrom-Json } catch { }
+                $n = @(); if ($d) { $n = @('x', 'y', 'w', 'h' | ForEach-Object { $d.$_ -as [int] }) }
+                if ($n.Count -ne 4 -or ($n | Where-Object { $null -eq $_ -or $_ -lt -20000 -or $_ -gt 20000 })) { $respuesta.StatusCode = 400 }
+                else {
+                    [IO.File]::WriteAllText((Join-Path $datos 'monton-zona.json'), ('{{"x":{0},"y":{1},"w":{2},"h":{3}}}' -f $n[0], $n[1], [math]::Max(0, $n[2]), [math]::Max(0, $n[3])))
+                    $respuesta.StatusCode = 204
+                }
+            }
             elseif ($ruta -eq 'centro' -and $pedido.HttpMethod -in 'GET', 'POST') {
                 # Centro de control: se carga la primera vez que se abre (no gasta nada antes)
                 if (-not $centroListo) { . (Join-Path $PSScriptRoot 'centro.ps1'); $centroListo = $true }

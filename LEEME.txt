@@ -115,13 +115,20 @@ Ajustes > Vidrio.
 
 AVISOS DE NOTIFICACIONES, COMO EN EL IPAD (opcional)
 ----------------------------------------------------
-Ajustes > Avisos > "Avisos de notificaciones". Viene apagado.
+Ajustes > Notificaciones > "Avisos de notificaciones". Viene apagado.
 - Modo reloj y ninguna ventana tapando el fondo: las notificaciones de Windows
   (WhatsApp, correo, Chrome...) se quedan ABAJO, como en la pantalla de
-  bloqueo del iPad, agrupadas, hasta que las veas. Un clic abre el montón;
-  otro clic en una abre la app; arrastrarla a un lado la borra; "Borrar
-  todas" las borra todas. No tapa la hora ni los widgets (se puede mover con
-  el lápiz).
+  bloqueo del iPad, agrupadas, hasta que las veas. Al pasar el cursor por
+  encima se despliega solo (o con un clic) y se recorre con la ruedita del
+  mouse, el touchpad (dos dedos) o deslizando el dedo; al quitar el cursor se
+  agrupa otra vez a los dos segundos. Un clic en una abre la app; arrastrarla
+  a un lado la borra; "Borrar todas" las borra todas. No tapa la hora ni los
+  widgets. Con el lápiz se mueve y, con el punto azul, cambia de tamaño.
+- Si el mismo mensaje llega por dos caminos (por ejemplo WhatsApp en la
+  laptop y Enlace Móvil desde el teléfono), sale una sola vez.
+- Ajustes > Notificaciones: tamaño, ancho máximo, transparencia y desenfoque
+  de su vidrio (con vista en vivo), cuántas tarjetas se ven antes de
+  agruparlas y qué apps pueden mostrar notificaciones.
 - Modo widgets, o si hay cualquier ventana abierta tapando el fondo: salen
   ARRIBA en el centro, sin quitarte lo que estás haciendo, y se van solas o
   deslizándolas hacia arriba. Las que no viste te esperan abajo.
@@ -131,7 +138,7 @@ Ajustes > Avisos > "Avisos de notificaciones". Viene apagado.
   sale nada y Mi fondo baja a cero SOLO el sonido de esa app (Spotify y lo
   demás siguen igual). Nunca cuelga ni rechaza: solo no molesta. Al quitar
   "No molestar" vuelve su sonido y te dice quién llamó y a qué hora
-  ("Llamada perdida"). Se puede apagar en Ajustes > Avisos.
+  ("Llamada perdida"). Se puede apagar en Ajustes > Notificaciones.
 - Se guardan como mucho 50 y se borran solas a las 24 horas.
 - Mientras está activado, Windows no muestra su aviso de abajo a la derecha
   (para que no salgan dobles). El historial (Windows + N) sigue igual. Al
