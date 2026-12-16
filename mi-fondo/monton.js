@@ -1,9 +1,10 @@
-/* Montón de notificaciones (modo reloj), como en la pantalla de bloqueo del iPad.
+/* Notificaciones del modo reloj, como en la pantalla de bloqueo del iPhone.
    Las guarda el ícono de Mi fondo en datos/avisos-monton.json, solo en esta laptop (50 como
    mucho, 24 horas). Aquí solo se muestran; para borrar o abrir se le pide al ayudante.
    Ajustes > Notificaciones: tamaño, ancho, vidrio, cuántas tarjetas se ven y qué apps salen.
-   Con el cursor encima se despliega solo; la ruedita, el touchpad y el dedo lo recorren
-   (Lively no pasa la ruedita: el ícono de Mi fondo la apunta en datos/monton-rueda.json). */
+   - Recogidas: el montón pequeño de abajo (#monton).
+   - Con la ruedita, dos dedos en el touchpad o el dedo: la hora se achica, la música sube y sale
+     el centro de notificaciones (#mo-centro). Lively no pasa la ruedita: la manda el ícono. */
 "use strict";
 
 const cAvisos = cfg.avisos || {};
@@ -13,31 +14,31 @@ const mo = {
   lista: [],            // lo que dice el archivo (ya sin repetidas)
   version: null,
   borrados: new Set(),  // ya borrados aquí, mientras el ícono los quita del archivo
-  abierto: false,
-  espera: 0,            // cerrar solo al rato
   tarjetas: 1,          // tarjetas enteras antes de agrupar
   apagadas: new Set(),  // apps que la persona apagó
   muestra: false,       // Ajustes: enseñar unas de ejemplo mientras se mueve una barra
-  sobre: false,         // el cursor está encima
 };
 
-function montonEl() {
-  let m = $("monton");
+function cajaMonton(id) {
+  let m = $(id);
   if (!m) {
     m = document.createElement("div");
-    m.id = "monton";
+    m.id = id;
     m.hidden = true;
     document.body.append(m);
   }
   return m;
 }
+const montonEl = () => cajaMonton("monton");
+const centroEl = () => cajaMonton("mo-centro");
 
 // Tamaño, ancho y tarjetas (también en vivo desde Ajustes, con lo que aún no se guardó)
 function ajustesMonton(av) {
   av = av || {};
-  const m = montonEl();
-  m.style.setProperty("--mo-escala", String(numero(av.tamano, 0.7, 1.5, 1)));
-  m.style.setProperty("--mo-ancho", String(numero(av.ancho, 34, 95, 58)));
+  for (const m of [montonEl(), centroEl()]) {
+    m.style.setProperty("--mo-escala", String(numero(av.tamano, 0.7, 1.5, 1)));
+    m.style.setProperty("--mo-ancho", String(numero(av.ancho, 34, 95, 58)));
+  }
   mo.tarjetas = Math.round(numero(av.tarjetas, 1, 4, 1));
   mo.apagadas = new Set(Array.isArray(av.apagadas) ? av.apagadas.filter((x) => typeof x === "string") : []);
 }
@@ -110,7 +111,7 @@ async function leerMonton() {
     if (!mo.lista.length) return;
     mo.lista = [];
   }
-  if (!toqueMonton) pintarMonton();
+  if (!toqueMonton && !dedoMo) pintarMonton(); else mo.version = null;
 }
 
 const EJEMPLOS_AVISOS = [
@@ -184,15 +185,22 @@ function tarjeta(a) {
 const listaNombres = (l) => l.length <= 2 ? l.join(" y ") : `${l.slice(0, 2).join(", ")} y otras`;
 
 function pintarMonton() {
+  // Editando, en el otro modo o probando ajustes, el centro de notificaciones se recoge de golpe
+  if (cn.g && (enTablero() || editando || mo.muestra)) cerrarCentroYa();
+  const volver = quitarMovimiento();
+  pintarPila();
+  if (cn.g) pintarLista();
+  if (volver) volver();
+  avisarZona();
+}
+
+// El montón pequeño de abajo
+function pintarPila() {
   const m = montonEl();
   const l = visibles();
   const ver = (montonActivo() || mo.muestra) && !enTablero() && (l.length > 0 || editando);
   m.hidden = !ver;
-  document.body.classList.toggle("con-monton", ver);
-  if (!ver) { mo.abierto = false; apagarDebajo(); avisarZona(); return; }
-  const antes = m.querySelector(".mo-lista");
-  const scroll = antes ? antes.scrollTop : 0;
-  m.classList.toggle("abierto", mo.abierto);
+  if (!ver) return;
   m.replaceChildren();
   if (editando) m.append(nodo("span", "mo-tirador"));
 
@@ -204,44 +212,47 @@ function pintarMonton() {
     return;
   }
 
-  if (!mo.abierto) {
-    apagarDebajo();
-    // Cerrado: las más nuevas enteras y, detrás, una línea de la siguiente conversación y del resto.
-    const pila = nodo("div", "mo-pila");
-    const delante = l.slice(0, mo.tarjetas);
-    delante.forEach((a, i) => { const t = tarjeta(a); if (i) t.classList.add("mo-otra"); pila.append(t); });
-    const misma = (a, b) => a.app === b.app && a.titulo === b.titulo;
-    const resto = l.slice(delante.length);
-    const ultima = delante.at(-1);
-    const segunda = resto.find((a) => !delante.some((d) => misma(a, d)));
-    if (segunda) {
-      const suyas = resto.filter((a) => misma(a, segunda));
-      const d = nodo("div", "mo-detras mo-detras1");
-      const izq = nodo("span", "mo-linea");
-      izq.append(nodo("b", "", limpio(segunda.titulo || segunda.app)));
-      izq.append(document.createTextNode(suyas.length > 1 ? `  ${suyas.length} notificaciones` : segunda.tipo === "perdida" ? "  Llamada perdida" : `  ${limpio(segunda.texto)}`));
-      d.append(izq, nodo("span", "mo-hora", cuando(suyas[0].hora)));
-      pila.append(d);
-      const otras = resto.filter((a) => !delante.some((x) => misma(a, x)) && !misma(a, segunda));
-      if (otras.length) {
-        const apps = [...new Set(otras.map((a) => limpio(a.app) || "otras apps"))];
-        pila.append(nodo("div", "mo-detras mo-detras2", `+${otras.length} de ${listaNombres(apps)}`));
-      }
-    } else if (resto.length) {
-      pila.append(nodo("div", "mo-detras mo-detras1", `+${resto.length} más de ${limpio(ultima.app || ultima.titulo)}`));
+  // Las más nuevas enteras y, detrás, una línea de la siguiente conversación y del resto.
+  const pila = nodo("div", "mo-pila");
+  const delante = l.slice(0, mo.tarjetas);
+  delante.forEach((a, i) => { const t = tarjeta(a); if (i) t.classList.add("mo-otra"); pila.append(t); });
+  const misma = (a, b) => a.app === b.app && a.titulo === b.titulo;
+  const resto = l.slice(delante.length);
+  const ultima = delante.at(-1);
+  const segunda = resto.find((a) => !delante.some((d) => misma(a, d)));
+  if (segunda) {
+    const suyas = resto.filter((a) => misma(a, segunda));
+    const d = nodo("div", "mo-detras mo-detras1");
+    const izq = nodo("span", "mo-linea");
+    izq.append(nodo("b", "", limpio(segunda.titulo || segunda.app)));
+    izq.append(document.createTextNode(suyas.length > 1 ? `  ${suyas.length} notificaciones` : segunda.tipo === "perdida" ? "  Llamada perdida" : `  ${limpio(segunda.texto)}`));
+    d.append(izq, nodo("span", "mo-hora", cuando(suyas[0].hora)));
+    pila.append(d);
+    const otras = resto.filter((a) => !delante.some((x) => misma(a, x)) && !misma(a, segunda));
+    if (otras.length) {
+      const apps = [...new Set(otras.map((a) => limpio(a.app) || "otras apps"))];
+      pila.append(nodo("div", "mo-detras mo-detras2", `+${otras.length} de ${listaNombres(apps)}`));
     }
-    m.append(pila);
-    colocarMonton();
-    return;
+  } else if (resto.length) {
+    pila.append(nodo("div", "mo-detras mo-detras1", `+${resto.length} más de ${limpio(ultima.app || ultima.titulo)}`));
   }
+  m.append(pila);
+  colocarMonton();
+}
 
-  // Abierto: por app, con todas sus notificaciones.
-  const cabeza = nodo("div", "mo-cabeza");
-  const menos = nodo("button", "mo-boton mo-menos", "Mostrar menos");
-  const todas = nodo("button", "mo-boton mo-todas", "Borrar todas");
-  menos.type = todas.type = "button";
-  cabeza.append(nodo("b", "", "Notificaciones"), menos, todas);
-  const lista = nodo("div", "mo-lista");
+// La lista completa, por app, con el título y la X
+function pintarLista() {
+  const m = centroEl();
+  const l = visibles();
+  m.style.setProperty("--mo-tam", String(sitioMonton().tam));
+  const cabeza = nodo("div", "mo-cabeza mo-pieza");
+  const todas = nodo("button", "mo-boton mo-todas", cn.seguro ? "Borrar todas" : "×");
+  todas.type = "button";
+  todas.title = "Borrar todas";
+  todas.classList.toggle("seguro", Boolean(cn.seguro));
+  todas.hidden = !l.length;
+  cabeza.append(nodo("b", "", "Centro de notificaciones"), todas);
+  const piezas = [cabeza];
   const grupos = new Map();
   for (const a of l) {
     const k = limpio(a.app) || a.aumid || "?";
@@ -249,21 +260,18 @@ function pintarMonton() {
     grupos.get(k).push(a);
   }
   for (const [app, suyas] of grupos) {
-    const g = nodo("div", "mo-grupo");
-    const tit = nodo("div", "mo-grupo-titulo");
+    const tit = nodo("div", "mo-grupo-titulo mo-pieza");
     const x = nodo("button", "mo-boton mo-quitar-grupo", "×");
     x.type = "button";
     x.title = "Borrar las de " + app;
     x.dataset.ids = suyas.map((a) => a.id).join(",");
     tit.append(nodo("span", "", suyas.length > 1 ? `${app} · ${suyas.length}` : app), x);
-    g.append(tit, ...suyas.map(tarjeta));
-    lista.append(g);
+    piezas.push(tit);
+    for (const a of suyas) { const t = tarjeta(a); t.classList.add("mo-pieza"); piezas.push(t); }
   }
-  m.append(cabeza, lista);
-  colocarMonton();
-  limitarAlto();
-  lista.scrollTop = scroll;
-  avisarZona();   // ya con su alto de verdad
+  if (!l.length) piezas.push(nodo("div", "mo-nada mo-pieza", "No hay notificaciones"));
+  piezas.forEach((p, i) => { p.style.zIndex = String(piezas.length - i); });   // la de arriba tapa a la que asoma debajo
+  m.replaceChildren(...piezas);
 }
 
 /* ---------- Sitio ----------
@@ -278,14 +286,12 @@ function sitioMonton() {
 
 function colocarMonton() {
   const m = montonEl();
-  // Abierto no se recoloca: crece hacia arriba desde donde estaba cerrado
-  const s = movidoAMano() ? sitioMonton() : mo.abierto && mo.sitio ? mo.sitio : sitioLibre();
-  if (!movidoAMano() && !mo.abierto) mo.sitio = s;
+  const s = movidoAMano() ? sitioMonton() : sitioLibre();
+  if (!movidoAMano()) mo.sitio = s;
   m.style.setProperty("--mo-tam", String(s.tam));
   m.style.setProperty("--mo-encoge", String(s.encoge));
   m.style.left = `${s.x}vw`;
   m.style.bottom = `${100 - s.y}vh`;
-  avisarZona();
 }
 
 // Lo que no debe tapar: la hora y los widgets del modo reloj.
@@ -329,45 +335,288 @@ function sitioLibre() {
   return mejor || normal;
 }
 
-// Abierto, no sube más allá de la hora. Los widgets que quedan debajo se apagan mientras tanto
-// (como en el iPad, lo que se está mirando queda delante y limpio).
-function limitarAlto() {
-  const m = montonEl();
-  const lista = m.querySelector(".mo-lista");
-  if (!lista) return;
-  const caja = m.getBoundingClientRect();
-  const h = $("hora") && $("hora").offsetWidth ? $("hora").getBoundingClientRect() : null;
-  const techo = h && h.right > caja.left && h.left < caja.right && h.bottom < caja.bottom - 20 ? h.bottom : 0;
-  const cabeza = m.querySelector(".mo-cabeza").offsetHeight;
-  lista.style.maxHeight = `${Math.max(innerHeight * 0.18, caja.bottom - techo - cabeza - innerHeight * 0.03)}px`;
-  apagarDebajo();
+/* ---------- Centro de notificaciones ----------
+   Todo depende de un solo número, cn.pos (píxeles recorridos con la ruedita):
+     0 = normal.  De 0 a cn.largo = la hora se achica y sube, la música la sigue y entra la lista.
+     Más allá = la columna entera se desplaza, como en el iPhone.
+   cn.meta es a dónde va; la animación lo alcanza con suavidad y se para: quieto no gasta nada. */
+const cn = {
+  pos: 0, meta: 0,
+  largo: 1,         // recorrido hasta tener la hora pequeña
+  tope: 0,          // cuánto se puede recorrer después
+  g: null,          // medidas (null = recogido del todo)
+  cuadro: 0, antes: 0, tau: 85,
+  sentido: 1, asiento: 0,
+  seguro: 0,        // la X ya se pulsó una vez
+  dedoHasta: 0,     // el dedo lo lleva el ícono: los eventos de mouse que inventa Lively no cuentan
+};
+const centroAbierto = () => cn.meta > 0 || cn.pos > 0;
+const mezcla = (a, b, f) => a + (b - a) * f;
+const rampa = (x, a, b) => entre((x - a) / (b - a), 0, 1);
+
+function puedeCentro() {
+  if (!montonActivo() || enTablero() || editando || mo.muestra) return false;
+  return !["ajustes", "centro", "galeria", "agregar"].some((id) => $(id) && !$(id).hidden);
 }
-function apagarDebajo() {
-  const m = $("monton");
-  const caja = m && !m.hidden && mo.abierto ? m.getBoundingClientRect() : null;
-  for (const w of document.querySelectorAll("#widgets section")) {
-    const r = w.getBoundingClientRect();
-    w.classList.toggle("mo-tapado", Boolean(caja && r.right > caja.left && r.left < caja.right && r.bottom > caja.top && r.top < caja.bottom));
+
+function miniEl() {
+  let c = $("hora-mini");
+  if (!c) {
+    c = document.createElement("canvas");
+    c.id = "hora-mini";
+    $("reloj").after(c);   // debajo del sujeto, como la hora
+  }
+  return c;
+}
+
+// Deja todo en su sitio de siempre para medir o dibujar; devuelve cómo volver a ponerlo movido.
+function quitarMovimiento() {
+  if (!cn.g) return null;
+  for (const e of [$("reloj"), $("marco-hora"), ...widgetsReloj]) { e.style.translate = ""; e.style.scale = ""; }
+  return () => { medirCentro(); cn.meta = Math.min(cn.meta, cn.largo + cn.tope); cn.pos = Math.min(cn.pos, cn.largo + cn.tope); pintarCentro(); };
+}
+
+// Con todo en su sitio: de dónde sale y a dónde llega cada cosa.
+function medirCentro() {
+  const H = innerHeight;
+  const g = { H, cx: innerWidth / 2, fondo: H * (1 - espacioDock() * 0.75 / 100) };
+  const r = $("hora").getBoundingClientRect();
+  g.hora = { cx: r.left + r.width / 2, y: r.top, alto: r.height };
+  const fecha = $("fecha").offsetHeight;
+  g.k = Math.min(1, H * 0.115 / r.height, innerWidth * 0.6 / r.width);
+  g.horaY = H * 0.022 + (fecha ? fecha + H * 0.01 : 0);
+  let sigue = g.horaY + r.height * g.k + H * 0.024;
+  let desde = g.hora.y + r.height + H * 0.024;
+  g.musica = null;
+  g.lados = [];
+  const m = centroEl();
+  const medio = m.offsetWidth / 2;
+  for (const w of widgetsReloj) {
+    if (!w.offsetWidth) continue;
+    const c = w.getBoundingClientRect();
+    if (w.id === "w-musica") {
+      g.musica = { w, cx: c.left + c.width / 2, y: c.top, k: Math.min(1, H * 0.175 / c.height), yFin: sigue };
+      desde = Math.max(desde, c.bottom + H * 0.024);
+    } else {
+      const encima = c.right > g.cx - medio && c.left < g.cx + medio;
+      g.lados.push({ w, lado: c.left + c.width / 2 < g.cx ? -1 : 1, queda: encima ? 0 : 0.3 });
+    }
+  }
+  if (g.musica) sigue += g.musica.w.offsetHeight * g.musica.k + H * 0.024;
+  g.listaY = sigue;
+  g.listaDesde = Math.max(desde, sigue + H * 0.1);
+  g.piezas = [...m.children].map((e) => ({ e, y: e.offsetTop, alto: e.offsetHeight, tarjeta: e.classList.contains("mo-tarjeta"), puesto: null }));
+  const ultima = g.piezas.at(-1);
+  cn.largo = H * 0.36;
+  cn.tope = Math.max(0, g.listaY + (ultima ? ultima.y + ultima.alto : 0) - g.fondo);
+  g.radio = parseFloat(getComputedStyle(m).fontSize) * 1.1;
+  // El título y los nombres de las apps, oscuros si ahí la foto es clara
+  const zona = { left: g.cx - medio, right: g.cx + medio, top: g.listaY, bottom: g.listaY + H * 0.12 };
+  m.classList.toggle("letras-negras", letrasNegras(cWidgets.color, zona));
+  cn.g = g;
+  dibujarMini();
+}
+
+// La hora pequeña se dibuja una vez, con todo su detalle, en el sitio donde acaba.
+function dibujarMini() {
+  const g = cn.g;
+  const c = miniEl();
+  const h = hora();
+  const alto = h.tamano * g.k;
+  // Si nada cambió desde la última vez, ya está dibujada
+  const clave = JSON.stringify([h, g.k, g.horaY, g.H, innerWidth, devicePixelRatio, colorHora, turnoFondo, Boolean(fotoActual), window.vidrioHora, proporcionFuente, $("horas").textContent, $("minutos").textContent]);
+  if (c.dataset.clave === clave) return;
+  estilo("--reloj-alto", alto, "vh");
+  estilo("--reloj-letra", alto / proporcionFuente, "vh");
+  estilo("--reloj-separacion", (cReloj.separacion ?? -1) * alto / 38, "vh");
+  estilo("--reloj-arriba", g.horaY / g.H * 100, "vh");
+  estilo("--reloj-horizontal", 50, "vw");
+  const d = dibujarHora(c);
+  colocarHora();
+  if (!d) return;
+  c.dataset.clave = clave;
+  c.style.left = `${d.caja.left - d.margen}px`;
+  c.style.top = `${d.caja.top - d.margen}px`;
+  c.style.transformOrigin = `50% ${d.margen}px`;
+}
+
+function pintarCentro() {
+  const g = cn.g;
+  if (!g) return;
+  const p = entre(cn.pos / cn.largo, 0, 1);
+  const s = Math.max(0, cn.pos - cn.largo);     // ya pequeña: sube la columna entera
+  document.body.classList.toggle("con-centro", true);
+
+  // La hora: se achica y sube. La pequeña, bien dibujada, la releva por el camino.
+  const k = mezcla(1, g.k, p);
+  const dx = (g.cx - g.hora.cx) * p;
+  const dy = mezcla(g.hora.y, g.horaY, p) - s - g.hora.y;
+  const releva = rampa(p, 0.1, 0.5);
+  $("reloj").style.translate = `${dx}px ${dy}px`;
+  $("reloj").style.scale = String(k);
+  $("hora-dibujo").style.opacity = releva >= 1 ? "0" : "";
+  $("marco-hora").style.translate = `${dx}px ${dy}px`;
+  const mini = miniEl();
+  mini.style.visibility = releva > 0 ? "visible" : "hidden";
+  mini.style.opacity = String(releva * (cReloj.opacidad ?? 1));
+  mini.style.translate = `${(g.hora.cx - g.cx) * (1 - p)}px ${g.hora.y + dy - g.horaY}px`;
+  mini.style.scale = String(k / g.k);
+  $("sujeto").style.opacity = String(1 - rampa(p, 0, 0.4));   // sin profundidad: la hora pequeña no queda tapada
+
+  // La música sube con ella y queda debajo
+  if (g.musica) {
+    const u = g.musica;
+    u.w.style.translate = `${(g.cx - u.cx) * p}px ${mezcla(u.y, u.yFin, p) - s - u.y}px`;
+    u.w.style.scale = String(mezcla(1, u.k, p));
+  }
+  // Los demás widgets se apartan un poco y se desvanecen
+  for (const { w, lado, queda } of g.lados) {
+    w.style.translate = `${lado * g.H * 0.03 * p}px 0`;
+    w.style.opacity = `calc(var(--w-opacidad) * ${mezcla(1, queda, p).toFixed(3)})`;
+  }
+  // El montón de abajo se deshace...
+  const m = montonEl();
+  m.style.setProperty("--mo-op", String(1 - rampa(p, 0.05, 0.45)));
+  m.style.translate = `0 ${g.H * 0.03 * p}px`;
+  m.style.visibility = p >= 0.45 ? "hidden" : "";
+
+  // ...y la lista entra por debajo de la música. Las tarjetas salen de un montoncito al pie y,
+  // al recorrerlas, se van por arriba.
+  const c = centroEl();
+  const base = mezcla(g.listaDesde, g.listaY, p) - s;
+  c.style.translate = `-50% ${base}px`;
+  c.style.setProperty("--mo-op", String(rampa(p, 0.3, 0.75)));
+  let pie = -1e9;      // borde de abajo de la anterior
+  for (const z of g.piezas) {
+    const arriba = base + z.y;
+    const abajo = arriba + z.alto;
+    let estado = "";   // "" = entera y en su sitio
+    if (abajo < -30) estado = "fuera";
+    else if (abajo <= g.fondo) pie = abajo;
+    else {
+      const d = (abajo - g.fondo) / Math.max(z.alto, g.H * 0.05);      // 0 = entera, 1 = debajo de la anterior, 2 = dos más abajo
+      if (d > 2.6 || (!z.tarjeta && d > 1)) estado = "fuera";
+      else if (!z.tarjeta) estado = `||${(1 - d).toFixed(3)}|`;
+      else {
+        const f = 1 - 0.04 * d;
+        const queda = g.fondo + g.H * (0.02 * Math.min(d, 1) + 0.011 * Math.max(0, d - 1));
+        const corte = Math.max(0, pie - g.radio - (queda - z.alto * f)) / f;   // solo se ve lo que asoma por debajo
+        estado = `0 ${(queda - abajo).toFixed(1)}px|${f.toFixed(4)}|${(1 - rampa(d, 1.3, 2.6)).toFixed(3)}|${corte > 0 ? `inset(${corte.toFixed(1)}px 0 0 0 round 0 0 1.6em 1.6em)` : ""}`;
+        pie = queda;
+      }
+    }
+    if (estado === z.puesto) continue;
+    z.puesto = estado;
+    const [mueve = "", escala = "", visto = "", corta = ""] = estado === "fuera" ? [] : estado.split("|");
+    z.e.style.visibility = estado === "fuera" ? "hidden" : "";
+    z.e.style.transform = mueve ? `translate(${mueve.replace(" ", ", ")}) scale(${escala})` : "";
+    z.e.style.setProperty("--mo-visto", visto || "1");
+    z.e.style.clipPath = corta;
   }
 }
 
-/* ---------- Dónde está, para el ícono de Mi fondo (ruedita, touchpad y dedo) ----------
-   Se repite cada pocos segundos: si el fondo se cierra, el ícono deja de usarlo solo. */
-let zonaDicha = "", zonaCuando = 0;
+// De vuelta al principio: todo exactamente como estaba.
+function cerrarCentroYa() {
+  if (!cn.g) return;
+  cancelAnimationFrame(cn.cuadro);
+  clearTimeout(cn.asiento);
+  quitarMovimiento();
+  Object.assign(cn, { pos: 0, meta: 0, g: null, cuadro: 0, seguro: 0 });
+  for (const w of widgetsReloj) w.style.opacity = "";
+  $("sujeto").style.opacity = $("hora-dibujo").style.opacity = "";
+  miniEl().style.visibility = "hidden";
+  const m = montonEl();
+  m.style.translate = m.style.visibility = "";
+  m.style.removeProperty("--mo-op");
+  centroEl().hidden = true;
+  centroEl().replaceChildren();
+  document.body.classList.remove("con-centro");
+}
+
+function prepararCentro() {
+  if (cn.g) return;
+  centroEl().hidden = false;
+  pintarLista();
+  medirCentro();
+}
+
+function animarCentro() {
+  if (cn.cuadro) return;
+  cn.antes = performance.now();
+  const paso = (ahora) => {
+    cn.cuadro = 0;
+    const dt = entre(ahora - cn.antes, 1, 64);
+    cn.antes = ahora;
+    cn.pos += (cn.meta - cn.pos) * (1 - Math.exp(-dt / cn.tau));
+    if (Math.abs(cn.meta - cn.pos) < 0.4) cn.pos = cn.meta;
+    if (cn.pos === 0 && cn.meta === 0) { cerrarCentroYa(); return; }
+    pintarCentro();
+    if (cn.pos !== cn.meta) cn.cuadro = requestAnimationFrame(paso);
+  };
+  cn.cuadro = requestAnimationFrame(paso);
+}
+
+// Avanzar (positivo) o volver (negativo). Con el dedo, pegado a él; con la ruedita, deslizándose.
+function moverCentro(px, pegado) {
+  if (!px || !puedeCentro()) return;
+  if (px < 0 && !centroAbierto()) return;
+  prepararCentro();
+  cn.tau = 85;
+  cn.sentido = Math.sign(px);
+  cn.meta = entre(cn.meta + px, 0, cn.largo + cn.tope);
+  if (pegado) cn.pos = cn.meta;
+  clearTimeout(cn.asiento);
+  if (!pegado) cn.asiento = setTimeout(asentarCentro, 280);
+  animarCentro();
+}
+// A medio camino no se queda: termina de abrirse o de recogerse, según hacia dónde iba.
+function asentarCentro() {
+  if (cn.meta <= 0 || cn.meta >= cn.largo) return;
+  irCentro((cn.sentido > 0 ? cn.meta > cn.largo * 0.12 : cn.meta > cn.largo * 0.88) ? cn.largo : 0);
+}
+function irCentro(meta) {
+  if (meta > 0 && !puedeCentro()) return;
+  if (!meta && !centroAbierto()) return;
+  clearTimeout(cn.asiento);
+  prepararCentro();
+  cn.tau = 120;
+  cn.meta = meta;
+  // desde muy abajo en la lista, se salta lo de en medio
+  if (!meta) cn.pos = Math.min(cn.pos, cn.largo + cn.g.H * 0.8);
+  animarCentro();
+}
+
+/* ---------- Lo que manda el ícono de Mi fondo ----------
+   Un canal abierto dentro de la laptop: llega al momento y, sin usarlo, no hay que mirar nada. */
+function escucharRuedita() {
+  const canal = new EventSource("http://localhost:47617/ruedita");
+  canal.onopen = () => { zonaDicha = ""; avisarZona(); };
+  canal.onmessage = (e) => {
+    const [que, a, b] = e.data.split(" ");
+    if (que === "r") moverCentro(Number(a) / 1000 * innerHeight);
+    else if (b !== undefined) dedoCentro(que, Number(a) / (devicePixelRatio || 1) - (screenX || 0), Number(b) / (devicePixelRatio || 1) - (screenY || 0));
+  };
+  // si el ícono está cerrado, vuelve a probar solo
+  canal.onerror = () => { if (canal.readyState === 2) setTimeout(escucharRuedita, 30000); };
+}
+
+/* Qué parte de la pantalla es el fondo (en píxeles), para que el ícono sepa cuándo la ruedita es
+   para él. Ceros = ahora no: otro modo, editando, o notificaciones apagadas. Solo se dice si cambia. */
+let zonaDicha = "";
 function avisarZona() {
-  const m = $("monton");
   let z = { x: 0, y: 0, w: 0, h: 0 };
-  if (m && !m.hidden && !editando && !mo.muestra) {
-    const r = m.getBoundingClientRect();
+  if (montonActivo() && !enTablero() && !editando) {
     const k = devicePixelRatio || 1;
-    z = { x: Math.round((r.left + (screenX || 0)) * k), y: Math.round((r.top + (screenY || 0)) * k), w: Math.round(r.width * k), h: Math.round(r.height * k) };
+    z = { x: Math.round((screenX || 0) * k), y: Math.round((screenY || 0) * k), w: Math.round(innerWidth * k), h: Math.round(innerHeight * k) };
   }
   const texto = JSON.stringify(z);
-  if (texto === zonaDicha && Date.now() - zonaCuando < 10000) return;
+  if (texto === zonaDicha) return;
   zonaDicha = texto;
-  zonaCuando = Date.now();
-  fetch(AYUDANTE + "monton-zona", { method: "POST", body: texto, signal: AbortSignal.timeout(3000) }).catch(() => {});
+  fetch(AYUDANTE + "monton-zona", { method: "POST", body: texto, signal: AbortSignal.timeout(4000) })
+    .then((r) => { if (!r.ok) throw new Error(r.status); })
+    .catch(() => { setTimeout(() => { if (zonaDicha === texto) { zonaDicha = ""; avisarZona(); } }, 10000); });
 }
+addEventListener("resize", () => { cerrarCentroYa(); avisarZona(); });
 
 /* ---------- Tocar, deslizar y abrir ----------
    Con los eventos de mouse, que son los que Lively pasa (también al tocar la pantalla). */
@@ -378,8 +627,8 @@ function pedirAvisos(cuerpo) {
 
 async function borrarAvisos(ids) {
   for (const id of ids) mo.borrados.add(id);
-  if (!visibles().length) mo.abierto = false;
   pintarMonton();
+  if (!visibles().length) irCentro(0);
   if (!await pedirAvisos({ accion: "borrar", ids })) {
     for (const id of ids) mo.borrados.delete(id);
     pintarMonton();
@@ -389,128 +638,108 @@ async function borrarAvisos(ids) {
 
 async function borrarTodas() {
   for (const a of mo.lista) mo.borrados.add(a.id);
-  mo.abierto = false;
   pintarMonton();
+  irCentro(0);
   if (!await pedirAvisos({ accion: "todas" })) { mo.borrados.clear(); pintarMonton(); avisar(`No se pudo borrar. ${SIN_AYUDANTE}`, 6); }
 }
 
 async function abrirAviso(id) {
   mo.borrados.add(id);
   pintarMonton();
+  irCentro(0);
   if (!await pedirAvisos({ accion: "abrir", id })) { mo.borrados.delete(id); pintarMonton(); avisar(`Para abrir la app, ${SIN_AYUDANTE}`, 6); }
 }
 
-// Se cierra solo: 2 segundos después de quitar el cursor, o 30 sin tocarlo (con el dedo no hay cursor)
-function esperarCierre(ms) {
-  clearTimeout(mo.espera);
-  if (mo.abierto) mo.espera = setTimeout(() => { if (!mo.sobre || ms > 2000) abrirMonton(false); }, ms);
-}
-function abrirMonton(si) {
-  if (si === mo.abierto) { esperarCierre(mo.sobre ? 30000 : 30000); return; }
-  mo.abierto = si;
-  mo.objetivo = null;
+// La X pide confirmar con otro clic, como en el iPhone
+function pulsarTodas() {
+  if (cn.seguro) { clearTimeout(cn.seguro); cn.seguro = 0; borrarTodas(); return; }
+  cn.seguro = setTimeout(() => { cn.seguro = 0; if (cn.g) pintarMonton(); }, 4000);
   pintarMonton();
-  esperarCierre(30000);
 }
 
-// Pasar el cursor por encima lo despliega; al quitarlo se agrupa otra vez al par de segundos.
-addEventListener("mousemove", (e) => {
-  const m = $("monton");
-  if (!m || m.hidden || editando || mo.muestra || toqueMonton) return;
-  const r = m.getBoundingClientRect();
-  const dentro = e.clientX >= r.left - 6 && e.clientX <= r.right + 6 && e.clientY >= r.top - 6 && e.clientY <= r.bottom + 6;
-  if (dentro && !mo.sobre) {
-    mo.sobre = true;
-    if (!mo.abierto) abrirMonton(true); else esperarCierre(30000);
-  } else if (!dentro && mo.sobre) {
-    mo.sobre = false;
-    esperarCierre(2000);
-  }
-}, true);
-
-// Desplazamiento suave, como en el iPad: cada paso mueve el destino y la lista llega deslizándose.
-function desplazar(cuanto) {
-  const lista = $("monton") && $("monton").querySelector(".mo-lista");
-  if (!lista) return;
-  const max = lista.scrollHeight - lista.clientHeight;
-  if (mo.objetivo == null) mo.objetivo = lista.scrollTop;
-  mo.objetivo = entre(mo.objetivo + cuanto, 0, Math.max(0, max));
-  esperarCierre(mo.sobre ? 30000 : 30000);
-  if (mo.animando) return;
-  mo.animando = true;
-  const paso = () => {
-    const l = $("monton") && $("monton").querySelector(".mo-lista");
-    if (!l || mo.objetivo == null) { mo.animando = false; return; }
-    const falta = mo.objetivo - l.scrollTop;
-    if (Math.abs(falta) < 0.6) { l.scrollTop = mo.objetivo; mo.animando = false; mo.objetivo = null; return; }
-    l.scrollTop += falta * 0.2;
-    requestAnimationFrame(paso);
-  };
-  requestAnimationFrame(paso);
-}
-
-const pasoLista = () => innerHeight * 0.06;
-
-/* La ruedita, el touchpad y el dedo: el ícono de Mi fondo los suma en datos/monton-rueda.json
-   (120 = un paso de ruedita; hacia abajo es negativo). Se lee rápido solo con el cursor encima
-   o el montón abierto; si no, cada medio segundo. */
-const ru = { total: null, espera: 0, hasta: 0 };
-async function leerRueda() {
-  clearTimeout(ru.espera);
-  const m = $("monton");
-  if (m && !m.hidden && !editando && !mo.muestra) {
-    try {
-      const r = await fetch("datos/monton-rueda.json", { cache: "no-store" });
-      const total = r.ok ? Number((await r.json()).total) : NaN;
-      if (Number.isFinite(total)) {
-        if (ru.total != null && total !== ru.total) moverConRueda(total - ru.total);
-        ru.total = total;
-      }
-    } catch (e) { /* todavía no hay */ }
-  }
-  const rapido = mo.sobre || mo.abierto || performance.now() < ru.hasta;
-  ru.espera = setTimeout(leerRueda, rapido ? 70 : 500);
-}
-function moverConRueda(delta) {
-  ru.hasta = performance.now() + 4000;
-  if (!mo.abierto) { abrirMonton(true); return; }   // la primera vuelta lo despliega
-  desplazar(-delta / 120 * pasoLista());
-}
-
-// ↑ ↓ del teclado (con el escritorio activo): también recorren el montón
 addEventListener("keydown", (e) => {
-  if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
-  const m = $("monton");
-  if (!m || m.hidden || editando || mo.muestra || enTablero()) return;
-  if (($("ajustes") && !$("ajustes").hidden) || (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName))) return;
-  e.preventDefault();
+  if (e.key !== "Escape" || !centroAbierto() || !puedeCentro()) return;
   e.stopImmediatePropagation();
-  if (performance.now() < (mo.arrastreHasta || 0)) return;   // el dedo ya lo movió
-  if (!mo.abierto) { abrirMonton(true); return; }            // la primera vuelta lo despliega
-  desplazar((e.key === "ArrowDown" ? 1 : -1) * pasoLista());
+  irCentro(0);
 }, true);
 
-// Si algún día llega la ruedita de verdad (fuera de Lively)
+// Si algún día llega la ruedita de verdad (fuera de Lively): igual que la del ícono, hacia arriba avanza
 addEventListener("wheel", (e) => {
-  const m = $("monton");
-  if (!m || m.hidden || editando || !m.contains(e.target)) return;
+  if (!puedeCentro() || e.ctrlKey) return;
   e.preventDefault();
-  e.stopImmediatePropagation();
-  if (!mo.abierto) { abrirMonton(true); return; }
-  desplazar(e.deltaY * (e.deltaMode === 1 ? 20 : 1) * 0.6);
-}, { capture: true, passive: false });
+  moverCentro(-e.deltaY * (e.deltaMode === 1 ? 33 : 1) * 1.2 / 1000 * innerHeight);
+}, { passive: false });
 
-let toqueMonton = null;   // { x, y, t, tarjeta, lista, scroll, modo: null | "lado" | "arriba" }
+/* Deslizar una notificación a un lado la borra */
+const tarjetaDe = (e) => {
+  const m = e && e.closest && e.closest("#monton, #mo-centro");
+  if (!m) return null;
+  // Recogidas se borra solo la de delante (nunca todas de un gesto: para eso está la X)
+  return m.id === "monton" ? m.querySelector(".mo-pila > .mo-tarjeta") : e.closest(".mo-tarjeta");
+};
+function moverLado(t, dx) {
+  t.style.transition = "none";
+  t.style.translate = `${dx}px 0`;
+  t.style.opacity = String(1 - Math.min(0.7, Math.abs(dx) / t.offsetWidth));
+}
+function soltarLado(t, dx) {
+  t.style.transition = "translate 0.22s ease-out, opacity 0.22s ease-out";
+  if (Math.abs(dx) > t.offsetWidth * 0.3 && t.dataset.id) {
+    t.style.translate = `${Math.sign(dx) * innerWidth}px 0`;
+    t.style.opacity = "0";
+    setTimeout(() => borrarAvisos([t.dataset.id]), 220);
+    return;
+  }
+  t.style.translate = "";
+  t.style.opacity = "";
+  setTimeout(() => { t.style.transition = ""; }, 240);
+}
+
+/* El dedo en la pantalla: lo cuenta el ícono (d = toca, m = se mueve, u = suelta) */
+let dedoMo = null;   // { x, y, modo, tarjeta, ult, t, v }
+function dedoCentro(que, x, y) {
+  const ahora = performance.now();
+  if (que === "d") {
+    dedoMo = puedeCentro() ? { x, y, ult: y, t: ahora, v: 0, modo: null, tarjeta: tarjetaDe(document.elementFromPoint(x, y)) } : null;
+    if (dedoMo && cn.g) { cn.meta = cn.pos; clearTimeout(cn.asiento); }   // tocar frena el deslizamiento
+    return;
+  }
+  const q = dedoMo;
+  if (!q) return;
+  const dx = x - q.x, dy = y - q.y;
+  if (!q.modo && Math.hypot(dx, dy) > 10) {
+    q.modo = Math.abs(dy) > Math.abs(dx) ? "arriba" : q.tarjeta ? "lado" : "nada";
+  }
+  if (q.modo) { cn.dedoHasta = ahora + 500; soltarRaton(); }
+  if (q.modo === "arriba" && y !== q.ult) {
+    const paso = q.ult - y;
+    const v = paso / Math.max(8, ahora - q.t);
+    q.v = que === "u" ? q.v : q.v * 0.5 + v * 0.5;
+    moverCentro(paso, true);
+    q.ult = y;
+  } else if (q.modo === "lado" && que === "m") moverLado(q.tarjeta, dx);
+  if (que === "m") { q.t = ahora; return; }
+  dedoMo = null;
+  if (q.modo === "lado") soltarLado(q.tarjeta, dx);
+  if (q.modo === "arriba") {
+    if (ahora - q.t < 120 && cn.g) { cn.tau = 150; cn.meta = entre(cn.meta + q.v * 280, 0, cn.largo + cn.tope); animarCentro(); }   // sigue un poco, con inercia
+    asentarCentro();
+  } else if (cn.g) asentarCentro();
+}
+
+let toqueMonton = null;   // { x, y, t, tarjeta, modo: null | "lado" | "nada" }
+function soltarRaton() {   // lo que Lively inventó mientras deslizaba el dedo no cuenta
+  if (toqueMonton && toqueMonton.modo === "lado" && toqueMonton.tarjeta && !(dedoMo && dedoMo.tarjeta === toqueMonton.tarjeta)) toqueMonton.tarjeta.style.translate = toqueMonton.tarjeta.style.opacity = "";
+  toqueMonton = null;
+}
+const NO_VACIO = "button, section, input, #hora, #monton, #mo-centro, #centro, #ajustes, #galeria, #agregar, #ed-barra, #ed-panel";
 addEventListener("mousedown", (e) => {
-  const m = $("monton");
-  if (!m || m.hidden || e.button !== 0 || mo.muestra) return;
-  if (editando) return;           // editando se mueve entero (edicion.js)
-  if (!m.contains(e.target)) { if (mo.abierto) abrirMonton(false); return; }
-  e.preventDefault();
-  e.stopPropagation();            // no es un "mantener presionado" ni un deslizar de página
-  const lista = m.querySelector(".mo-lista");
-  mo.objetivo = null;
-  toqueMonton = { x: e.clientX, y: e.clientY, t: e.target, tarjeta: e.target.closest(".mo-tarjeta"), lista, scroll: lista ? lista.scrollTop : 0, modo: null };
+  toqueMonton = null;
+  if (e.button !== 0 || mo.muestra || editando || performance.now() < cn.dedoHasta) return;
+  const dentro = e.target.closest("#monton, #mo-centro");
+  if (dentro) { e.preventDefault(); e.stopPropagation(); }
+  else if (!centroAbierto() || e.target.closest(NO_VACIO)) return;
+  toqueMonton = { x: e.clientX, y: e.clientY, t: e.target, vacio: !dentro, tarjeta: tarjetaDe(e.target), modo: null };
 }, true);
 
 addEventListener("mousemove", (e) => {
@@ -518,61 +747,29 @@ addEventListener("mousemove", (e) => {
   if (!q) return;
   const dx = e.clientX - q.x;
   const dy = e.clientY - q.y;
-  if (!q.modo && Math.hypot(dx, dy) > 8) q.modo = Math.abs(dx) > Math.abs(dy) * 1.2 ? "lado" : "arriba";
-  if (q.modo === "lado" && q.tarjeta && mo.abierto) {
-    q.tarjeta.style.transition = "none";
-    q.tarjeta.style.translate = `${dx}px 0`;
-    q.tarjeta.style.opacity = String(1 - Math.min(0.7, Math.abs(dx) / q.tarjeta.offsetWidth));
-  } else if (q.modo === "lado" && !mo.abierto) {
-    const delante = montonEl().querySelector(".mo-pila > .mo-tarjeta");
-    if (delante) { delante.style.transition = "none"; delante.style.translate = `${dx}px 0`; }
-  } else if (q.modo === "arriba" && q.lista) {
-    q.lista.scrollTop = q.scroll - dy;
-  }
-  if (mo.abierto) esperarCierre(30000);
+  if (!q.modo && Math.hypot(dx, dy) > 8) q.modo = q.tarjeta && Math.abs(dx) > Math.abs(dy) * 1.2 ? "lado" : "nada";
+  if (q.modo === "lado") moverLado(q.tarjeta, dx);
 }, true);
 
 addEventListener("mouseup", (e) => {
   const q = toqueMonton;
   if (!q) return;
   toqueMonton = null;
-  e.stopPropagation();
   const dx = e.clientX - q.x;
-  const m = montonEl();
-  if (q.modo === "lado") {
-    const ancho = (q.tarjeta && mo.abierto ? q.tarjeta : m).offsetWidth;
-    const lejos = Math.abs(dx) > ancho * 0.3;
-    const pieza = q.tarjeta && mo.abierto ? q.tarjeta : m.querySelector(".mo-pila > .mo-tarjeta") || m;
-    pieza.style.transition = "translate 0.22s ease-out, opacity 0.22s ease-out";
-    if (lejos) {
-      pieza.style.translate = `${Math.sign(dx) * innerWidth}px 0`;
-      pieza.style.opacity = "0";
-      // Cerrado se borra solo la de delante (nunca todas de un gesto: para eso está «Borrar todas»)
-      const ids = mo.abierto ? [q.tarjeta.dataset.id] : [visibles()[0].id];
-      setTimeout(() => {
-        pieza.style.translate = pieza.style.opacity = pieza.style.transition = "";
-        borrarAvisos(ids);
-      }, 220);
-    } else {
-      pieza.style.translate = "";
-      pieza.style.opacity = "";
-      setTimeout(() => { pieza.style.transition = ""; }, 240);
-    }
-    return;
-  }
-  if (q.modo) { mo.arrastreHasta = performance.now() + 500; return; }   // se movió la lista
+  if (q.modo === "lado") { e.stopPropagation(); soltarLado(q.tarjeta, dx); return; }
   if (Math.hypot(dx, e.clientY - q.y) > 25) return;   // "apretar" en otro sitio (toque de pantalla mal pasado): no es un toque
   // Un toque
-  if (!mo.abierto) return abrirMonton(true);
-  if (q.t.closest(".mo-menos")) return abrirMonton(false);
-  if (q.t.closest(".mo-todas")) return borrarTodas();
+  if (q.vacio) return irCentro(0);
+  e.stopPropagation();
+  if (q.t.closest("#monton")) { if (!centroAbierto()) irCentro(cn.largo > 1 ? cn.largo : innerHeight * 0.36); return; }
+  if (q.t.closest(".mo-todas")) return pulsarTodas();
   const grupo = q.t.closest(".mo-quitar-grupo");
   if (grupo) return borrarAvisos(grupo.dataset.ids.split(","));
   if (q.tarjeta && q.tarjeta.dataset.id) return abrirAviso(q.tarjeta.dataset.id);
 }, true);
 
-// Los clics del montón ya se atendieron arriba.
-addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#monton")) { e.stopPropagation(); e.preventDefault(); } }, true);
+// Los clics de las notificaciones ya se atendieron arriba.
+addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#monton, #mo-centro")) { e.stopPropagation(); e.preventDefault(); } }, true);
 
 /* ---------- Mover y cambiar el tamaño en el modo edición ---------- */
 function cogerMonton(e, tamano) {
@@ -604,8 +801,10 @@ ajustesMonton(cAvisos);
 if (montonActivo()) {
   leerMonton();
   setInterval(leerMonton, 2000);
-  // las horas ("Hace 5 min") se ponen al día; y el ícono sabe que el fondo sigue abierto
-  setInterval(() => { if (!$("monton").hidden && !toqueMonton && !mo.animando && !mo.sobre) pintarMonton(); }, 30000);
-  setInterval(avisarZona, 5000);
-  leerRueda();
+  // las horas ("Hace 5 min") se ponen al día
+  setInterval(() => { if ((!$("monton").hidden || cn.g) && !toqueMonton && !dedoMo && !cn.cuadro) pintarMonton(); }, 30000);
+  escucharRuedita();
+  // Un ensayo sin enseñarlo, para que la primera vez no dé un tirón
+  setTimeout(() => requestIdleCallback(() => { if (!cn.g && puedeCentro()) { prepararCentro(); cerrarCentroYa(); } }), 6000);
 }
+avisarZona();

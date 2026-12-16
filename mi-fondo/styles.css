@@ -1427,7 +1427,7 @@ html, body {
 
 /* ==================== MONTÓN DE NOTIFICACIONES (modo reloj) ====================
    Como la pantalla de bloqueo del iPad: vidrio claro, esquinas muy redondas. */
-#monton {
+#monton, #mo-centro {
   --va: var(--va-avisos, 1);
   --vp: var(--vp-avisos, 0);
   position: absolute;
@@ -1444,22 +1444,21 @@ html, body {
   cursor: pointer;
   user-select: none;
 }
-.modo-widgets #monton { display: none; }
-#monton .mo-tarjeta, #monton .mo-detras, #monton .mo-cabeza .mo-boton {
+.modo-widgets :is(#monton, #mo-centro) { display: none; }
+:is(#monton, #mo-centro) .mo-tarjeta, :is(#monton, #mo-centro) .mo-detras, :is(#monton, #mo-centro) .mo-cabeza .mo-boton {
   background: rgba(246, 246, 250, calc(0.5 * var(--va) + 0.45 * var(--vp)));
   backdrop-filter: blur(calc(26px * var(--vb-avisos, 1))) saturate(1.8);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35), 0 0.6vh 2.2vh rgba(0, 0, 0, 0.18);
 }
-#monton .mo-tarjeta {
+:is(#monton, #mo-centro) .mo-tarjeta {
   position: relative;
   display: flex;
   align-items: center;
   gap: 0.85em;
   padding: 0.9em 1.1em;
   border-radius: 1.6em;
-  transition: translate 0.22s ease-out, opacity 0.22s ease-out;
 }
-#monton .mo-icono {
+:is(#monton, #mo-centro) .mo-icono {
   position: relative;
   flex: none;
   width: 2.8em;
@@ -1470,23 +1469,23 @@ html, body {
   overflow: hidden;
   background: rgba(255, 255, 255, 0.6);
 }
-#monton .mo-icono::before { content: attr(data-letra); position: absolute; font-weight: 700; font-size: 1.3em; color: #3a3a3c; }
-#monton .mo-icono img { position: relative; width: 100%; height: 100%; object-fit: contain; }
-#monton .mo-textos { flex: 1; min-width: 0; display: grid; gap: 0.1em; }
-#monton .mo-arriba { display: flex; align-items: baseline; gap: 0.6em; }
-#monton .mo-titulo { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
-#monton .mo-hora { flex: none; font-size: 0.82em; color: rgba(16, 16, 18, 0.55); }
-#monton .mo-texto { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: rgba(16, 16, 18, 0.82); }
-#monton .mo-perdida { display: flex; align-items: center; gap: 0.3em; color: rgba(16, 16, 18, 0.82); }
-#monton .mo-perdida svg { width: 1.15em; height: 1.15em; fill: #ff3b30; flex: none; }
-#monton .mo-vacio { justify-content: center; opacity: 0.85; border: 0.2vh dashed rgba(255, 255, 255, 0.7); }
+:is(#monton, #mo-centro) .mo-icono::before { content: attr(data-letra); position: absolute; font-weight: 700; font-size: 1.3em; color: #3a3a3c; }
+:is(#monton, #mo-centro) .mo-icono img { position: relative; width: 100%; height: 100%; object-fit: contain; }
+:is(#monton, #mo-centro) .mo-textos { flex: 1; min-width: 0; display: grid; gap: 0.1em; }
+:is(#monton, #mo-centro) .mo-arriba { display: flex; align-items: baseline; gap: 0.6em; }
+:is(#monton, #mo-centro) .mo-titulo { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
+:is(#monton, #mo-centro) .mo-hora { flex: none; font-size: 0.82em; color: rgba(16, 16, 18, 0.55); }
+:is(#monton, #mo-centro) .mo-texto { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: rgba(16, 16, 18, 0.82); }
+:is(#monton, #mo-centro) .mo-perdida { display: flex; align-items: center; gap: 0.3em; color: rgba(16, 16, 18, 0.82); }
+:is(#monton, #mo-centro) .mo-perdida svg { width: 1.15em; height: 1.15em; fill: #ff3b30; flex: none; }
+:is(#monton, #mo-centro) .mo-vacio { justify-content: center; opacity: 0.85; border: 0.2vh dashed rgba(255, 255, 255, 0.7); }
 /* Cerrado: la más nueva delante y, detrás, las demás asomando un poco más estrechas */
-#monton .mo-pila, #monton .mo-lista, #monton .mo-grupo { grid-template-columns: minmax(0, 1fr); }
-#monton .mo-pila { display: grid; }
-#monton .mo-tarjeta, #monton .mo-detras { min-width: 0; box-sizing: border-box; }
-#monton .mo-pila > .mo-tarjeta { z-index: 3; }
-#monton .mo-pila > .mo-otra { margin-top: 0.5em; }
-#monton .mo-detras {
+:is(#monton, #mo-centro) .mo-pila, :is(#monton, #mo-centro) .mo-lista, :is(#monton, #mo-centro) .mo-grupo { grid-template-columns: minmax(0, 1fr); }
+:is(#monton, #mo-centro) .mo-pila { display: grid; }
+:is(#monton, #mo-centro) .mo-tarjeta, :is(#monton, #mo-centro) .mo-detras { min-width: 0; box-sizing: border-box; }
+:is(#monton, #mo-centro) .mo-pila > .mo-tarjeta { z-index: 3; }
+:is(#monton, #mo-centro) .mo-pila > .mo-otra { margin-top: 0.5em; }
+:is(#monton, #mo-centro) .mo-detras {
   position: relative;
   display: flex;
   justify-content: space-between;
@@ -1497,20 +1496,29 @@ html, body {
   font-size: 0.9em;
   color: rgba(16, 16, 18, 0.8);
 }
-#monton .mo-detras1 { width: 95%; z-index: 2; background: rgba(240, 240, 245, calc(0.42 * var(--va) + 0.42 * var(--vp))); }
-#monton .mo-detras2 { width: 90%; z-index: 1; justify-content: center; background: rgba(236, 236, 242, calc(0.34 * var(--va) + 0.4 * var(--vp))); }
-#monton .mo-linea { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#monton .mo-linea b { font-weight: 650; }
-/* Abierto */
-#monton.abierto { cursor: default; }
-#monton .mo-cabeza { display: flex; align-items: center; gap: 0.6em; margin-bottom: 0.6em; color: #fff; text-shadow: 0 0.1vh 0.6vh rgba(0, 0, 0, 0.6); }
-#monton .mo-cabeza > b { flex: 1; font-size: 1.5em; font-weight: 700; }
-#monton .mo-boton { border: 0; border-radius: 1.2em; padding: 0.45em 1em; font: inherit; font-size: 0.9em; font-weight: 600; color: #101012; cursor: pointer; text-shadow: none; }
-#monton .mo-lista { display: grid; gap: 0.75em; overflow: hidden auto; scrollbar-width: none; overscroll-behavior: contain; }
-#monton .mo-grupo { display: grid; gap: 0.45em; }
-#monton .mo-grupo-titulo { display: flex; align-items: center; justify-content: space-between; padding: 0 0.6em; color: #fff; font-weight: 650; text-shadow: 0 0.1vh 0.6vh rgba(0, 0, 0, 0.6); }
-#monton .mo-quitar-grupo { width: 1.8em; height: 1.8em; padding: 0; border-radius: 50%; background: rgba(246, 246, 250, 0.6); font-size: 1.2em; line-height: 1; }
-#monton .mo-lista .mo-tarjeta { cursor: pointer; }
+:is(#monton, #mo-centro) .mo-detras1 { width: 95%; z-index: 2; background: rgba(240, 240, 245, calc(0.42 * var(--va) + 0.42 * var(--vp))); }
+:is(#monton, #mo-centro) .mo-detras2 { width: 90%; z-index: 1; justify-content: center; background: rgba(236, 236, 242, calc(0.34 * var(--va) + 0.4 * var(--vp))); }
+:is(#monton, #mo-centro) .mo-linea { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(#monton, #mo-centro) .mo-linea b { font-weight: 650; }
+/* Centro de notificaciones: lo mueve monton.js (cn.pos). La transparencia va en cada pieza y no en la
+   caja entera: si no, el vidrio dejaría de desenfocar mientras aparece. */
+:is(#monton, #mo-centro) :is(.mo-tarjeta, .mo-detras, .mo-cabeza, .mo-grupo-titulo, .mo-nada) { opacity: calc(var(--mo-op, 1) * var(--mo-visto, 1)); }
+#mo-centro { --mo-encoge: 1; position: fixed; left: 50%; top: 0; transform: none; cursor: default; }
+#mo-centro .mo-tarjeta { transform-origin: 50% 100%; margin-bottom: 0.5em; cursor: pointer; }
+.mo-cabeza { position: relative; display: flex; align-items: center; gap: 0.6em; padding: 0 0.3em 0.5em 0.4em; color: #fff; text-shadow: 0 0.1vh 0.6vh rgba(0, 0, 0, 0.6); }
+.mo-cabeza > b { flex: 1; font-size: 1.75em; font-weight: 700; letter-spacing: -0.01em; }
+.mo-boton { border: 0; border-radius: 1.2em; padding: 0.45em 1em; font: inherit; font-size: 0.9em; font-weight: 600; color: #101012; cursor: pointer; text-shadow: none; }
+#mo-centro .mo-todas { flex: none; height: 1.7em; min-width: 1.7em; padding: 0; border-radius: 0.85em; font-size: 1.25em; line-height: 1; }
+#mo-centro .mo-todas.seguro { padding: 0 0.9em; font-size: 1em; height: 2.1em; border-radius: 1.05em; }
+.mo-grupo-titulo { position: relative; display: flex; align-items: center; justify-content: space-between; padding: 0.35em 0.4em 0.35em 0.9em; color: #fff; font-weight: 650; text-shadow: 0 0.1vh 0.6vh rgba(0, 0, 0, 0.6); }
+.mo-quitar-grupo { width: 1.5em; height: 1.5em; padding: 0; border-radius: 50%; background: rgba(246, 246, 250, 0.5); font-size: 1.1em; line-height: 1; }
+.mo-nada { padding: 0.6em; text-align: center; color: rgba(255, 255, 255, 0.85); font-size: 1.1em; text-shadow: 0 0.1vh 0.6vh rgba(0, 0, 0, 0.6); }
+#mo-centro.letras-negras :is(.mo-cabeza, .mo-grupo-titulo, .mo-nada) { color: #15191d; text-shadow: 0 0 0.6em rgba(255, 255, 255, 0.75); }
+#reloj { transform-origin: 0 0; }
+#hora-mini { position: fixed; visibility: hidden; pointer-events: none; }
+.con-centro #widgets section { transition: none; transform-origin: 50% 0; }
+.con-centro #widgets section:hover { transform: none; }
+.con-centro #widgets section:not(#w-musica), .con-centro #monton { pointer-events: none; }
 .editando #monton { cursor: grab; animation: temblar 0.32s ease-in-out infinite alternate; }
 .editando #monton * { pointer-events: none; }
 /* El punto azul para cambiar el tamaño (abajo a la derecha), como en los widgets */
@@ -1521,4 +1529,4 @@ html, body {
   cursor: nwse-resize;
 }
 .editando #monton .mo-tirador { pointer-events: auto; }
-#widgets section.mo-tapado { opacity: 0.12 !important; pointer-events: none; transition: opacity 0.25s ease; }
+

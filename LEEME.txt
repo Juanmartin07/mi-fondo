@@ -117,13 +117,17 @@ AVISOS DE NOTIFICACIONES, COMO EN EL IPAD (opcional)
 ----------------------------------------------------
 Ajustes > Notificaciones > "Avisos de notificaciones". Viene apagado.
 - Modo reloj y ninguna ventana tapando el fondo: las notificaciones de Windows
-  (WhatsApp, correo, Chrome...) se quedan ABAJO, como en la pantalla de
-  bloqueo del iPad, agrupadas, hasta que las veas. Al pasar el cursor por
-  encima se despliega solo (o con un clic) y se recorre con la ruedita del
-  mouse, el touchpad (dos dedos) o deslizando el dedo; al quitar el cursor se
-  agrupa otra vez a los dos segundos. Un clic en una abre la app; arrastrarla
-  a un lado la borra; "Borrar todas" las borra todas. No tapa la hora ni los
-  widgets. Con el lápiz se mueve y, con el punto azul, cambia de tamaño.
+  (WhatsApp, correo, Chrome...) se quedan ABAJO, recogidas, hasta que las
+  veas. Con el lápiz se mueven y, con el punto azul, cambian de tamaño.
+- CENTRO DE NOTIFICACIONES, como en el iPhone (modo reloj): gira la ruedita
+  HACIA ARRIBA en cualquier parte del fondo. La hora se achica y sube, la
+  música va debajo y sale la lista completa, por apps. Si sigues girando, se
+  recorre la lista. HACIA ABAJO, todo vuelve a su sitio; también con Esc o con
+  un clic en un espacio vacío. En el touchpad, dos dedos hacia arriba; en la
+  pantalla táctil, desliza el dedo hacia arriba. (Con un clic en el montón de
+  abajo también se abre.) Un clic en una abre la app; deslizarla a un lado la
+  borra; la X de una app borra las suyas y la X de arriba, todas (pide otro
+  clic para confirmar). Necesita el ícono de Mi fondo abierto.
 - Si el mismo mensaje llega por dos caminos (por ejemplo WhatsApp en la
   laptop y Enlace Móvil desde el teléfono), sale una sola vez.
 - Ajustes > Notificaciones: tamaño, ancho máximo, transparencia y desenfoque

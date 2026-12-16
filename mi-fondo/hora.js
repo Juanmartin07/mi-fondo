@@ -202,6 +202,8 @@ function letrasNegras(colorConfig, zona, sinSujeto) {
 }
 
 function pintarColores() {
+  // Con el centro de notificaciones abierto todo está movido: se mide y se dibuja en su sitio de siempre
+  const volver = typeof quitarMovimiento === "function" ? quitarMovimiento() : null;
   colorHora = elegirColorHora();
   estilo("--fecha-color", esColor(cFecha.color) ? cFecha.color : colorHora);
 
@@ -215,6 +217,7 @@ function pintarColores() {
   const pantalla = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
   document.body.classList.toggle("tablero-claro", letrasNegras(cTablero.color, pantalla));
   dibujarHora();
+  if (volver) volver();
 }
 
 /* ---------- Fuente, tamaño y sitio de la hora ----------
@@ -273,20 +276,21 @@ function deHsl(h, s, l) {
   return `#${canal(0)}${canal(8)}${canal(4)}`;
 }
 
-function dibujarHora() {
+// Con "otro" se dibuja en ese lienzo (la hora pequeña del centro de notificaciones).
+function dibujarHora(otro) {
   const caja = $("hora").getBoundingClientRect();
-  if (!caja.width) return;   // en el otro modo no se ve
+  if (!caja.width) return null;   // en el otro modo no se ve
   const aire = innerHeight * 0.012;
-  $("marco-hora").style.cssText = `left:${caja.left - aire}px;top:${caja.top - aire}px;width:${caja.width + aire * 2}px;height:${caja.height + aire * 2}px`;
+  if (!otro) $("marco-hora").style.cssText = `left:${caja.left - aire}px;top:${caja.top - aire}px;width:${caja.width + aire * 2}px;height:${caja.height + aire * 2}px`;
   const { estilo: modoHora } = hora();
   // Mientras se arrastra, el vidrio se dibuja a la mitad de detalle para que vaya fluido.
   const rapido = modoHora === "vidrio" && document.body.classList.contains("arrastrando");
-  const ppp = (devicePixelRatio || 1) * (rapido ? 0.5 : 1);
+  const ppp = (devicePixelRatio || 1) * (rapido ? 0.5 : otro ? 1.6 : 1);   // la pequeña se ve un momento ampliada
   const alto = caja.height;
   const margen = Math.ceil(alto * 0.16);
   const ancho = caja.width + margen * 2;
   const total = alto + margen * 2;
-  const lienzo = $("hora-dibujo");
+  const lienzo = otro || $("hora-dibujo");
   lienzo.width = Math.round(ancho * ppp);
   lienzo.height = Math.round(total * ppp);
   lienzo.style.cssText = `left:${-margen}px;top:${-margen}px;width:${ancho}px;height:${total}px`;
@@ -342,6 +346,7 @@ function dibujarHora() {
   } else {
     dibujarVidrio({ ctx, nuevaCapa, trazar, pegar, caja, margen, alto, ppp });
   }
+  return { caja, margen };
 }
 
 /* El vidrio. La foto se dobla cerca del borde de cada número, como en un cristal grueso.

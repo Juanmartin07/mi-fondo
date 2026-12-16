@@ -3,6 +3,7 @@
 //   Se guardan solo en esta laptop, en datos\avisos-monton.json: como mucho 50 y ninguna de mas de 24 horas.
 // - Ventanas: si hay alguna ventana tapando el fondo.
 // - Silencio: con "No molestar", baja a cero el sonido de las apps de llamadas (solo de esas) y lo devuelve al quitarlo.
+// - Canal: le pasa al fondo la ruedita, el touchpad y el dedo del modo reloj (centro de notificaciones).
 // - Gestos: deslizar con dos dedos en el touchpad cambia de pagina en el modo widgets.
 // - AbrirApp: abre solo apps del menu Inicio.
 using System;
@@ -12,10 +13,13 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Web.Script.Serialization;
 
 namespace MiFondo
@@ -431,6 +435,110 @@ namespace MiFondo
         }
     }
 
+    // ==================== Canal con el fondo ====================
+    // La pagina se queda escuchando aqui (http://localhost:47617/ruedita, "server-sent events") y el icono
+    // le pasa al momento la ruedita, el touchpad y el dedo del modo reloj. Si no se usan, no hay nada que
+    // mirar cada rato: no gasta. Solo dentro de esta laptop, solo para el fondo (https://*.localhost) y solo
+    // sale movimiento: "r 120" (avanzar 120 milesimas del alto) y "d/m/u x y" (dedo: toca, se mueve, suelta).
+    class Canal
+    {
+        public const int PUERTO = 47617;
+        TcpListener oido;
+        readonly List<TcpClient> clientes = new List<TcpClient>();
+        readonly Queue<string> cola = new Queue<string>();
+        readonly AutoResetEvent hay = new AutoResetEvent(false);
+        int rueda;
+        volatile int conectados;
+        public bool Conectado { get { return conectados > 0; } }
+
+        public Canal()
+        {
+            Hilo(Escuchar); Hilo(Enviar);
+        }
+        static void Hilo(ThreadStart f) { Thread h = new Thread(f); h.IsBackground = true; h.Start(); }
+
+        public void Rueda(int cuanto) { Interlocked.Add(ref rueda, cuanto); hay.Set(); }
+        public void Dedo(char que, int x, int y)
+        {
+            lock (cola) { if (cola.Count < 500) cola.Enqueue(que + " " + x + " " + y); }
+            hay.Set();
+        }
+
+        void Escuchar()
+        {
+            while (true)
+            {
+                try
+                {
+                    oido = new TcpListener(IPAddress.Loopback, PUERTO);
+                    oido.Start();
+                    while (true) { TcpClient c = oido.AcceptTcpClient(); Hilo(delegate { Atender(c); }); }
+                }
+                catch { try { oido.Stop(); } catch { } Thread.Sleep(30000); }     // puerto ocupado: se prueba mas tarde
+            }
+        }
+
+        void Atender(TcpClient c)
+        {
+            try
+            {
+                c.NoDelay = true; c.ReceiveTimeout = 5000; c.SendTimeout = 1000;
+                NetworkStream s = c.GetStream();
+                StringBuilder pedido = new StringBuilder();
+                byte[] b = new byte[2048];
+                while (pedido.Length < 16384 && pedido.ToString().IndexOf("\r\n\r\n", StringComparison.Ordinal) < 0)
+                {
+                    int n = s.Read(b, 0, b.Length);
+                    if (n <= 0) { c.Close(); return; }
+                    pedido.Append(Encoding.ASCII.GetString(b, 0, n));
+                }
+                string t = pedido.ToString();
+                Match origen = Regex.Match(t, "\r\nOrigin: (https://[a-z0-9-]+\\.localhost)\r\n", RegexOptions.IgnoreCase);
+                bool casa = Regex.IsMatch(t, "\r\nHost: (localhost|127\\.0\\.0\\.1):" + PUERTO + "\r\n", RegexOptions.IgnoreCase);
+                if (!origen.Success || !casa || !t.StartsWith("GET /ruedita ", StringComparison.Ordinal))
+                {
+                    byte[] no = Encoding.ASCII.GetBytes("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                    s.Write(no, 0, no.Length); c.Close(); return;
+                }
+                byte[] si = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\nConnection: keep-alive\r\nAccess-Control-Allow-Origin: "
+                    + origen.Groups[1].Value + "\r\n\r\nretry: 5000\n\n");
+                lock (clientes)
+                {
+                    while (clientes.Count >= 4) { clientes[0].Close(); clientes.RemoveAt(0); }
+                    s.Write(si, 0, si.Length);
+                    clientes.Add(c); conectados = clientes.Count;
+                }
+                c.ReceiveTimeout = 0;
+                while (s.Read(b, 0, b.Length) > 0) { }      // se queda aqui hasta que el fondo se cierre
+            }
+            catch { }
+            Quitar(c);
+        }
+
+        void Quitar(TcpClient c)
+        {
+            lock (clientes) { clientes.Remove(c); conectados = clientes.Count; }
+            try { c.Close(); } catch { }
+        }
+
+        void Enviar()
+        {
+            while (true)
+            {
+                hay.WaitOne();
+                StringBuilder s = new StringBuilder();
+                int r = Interlocked.Exchange(ref rueda, 0);
+                if (r != 0) s.Append("data: r ").Append(r).Append("\n\n");
+                lock (cola) while (cola.Count > 0) s.Append("data: ").Append(cola.Dequeue()).Append("\n\n");
+                if (s.Length == 0) continue;
+                byte[] b = Encoding.ASCII.GetBytes(s.ToString());
+                TcpClient[] todos; lock (clientes) todos = clientes.ToArray();
+                foreach (TcpClient c in todos) try { c.GetStream().Write(b, 0, b.Length); } catch { Quitar(c); }
+                Thread.Sleep(5);      // junta lo que llegue seguido
+            }
+        }
+    }
+
     // ==================== Gestos del touchpad y de la pantalla tactil ====================
     // Ademas, un toque corto con el dedo en el fondo: Lively no lo pasa, asi que se repite como un clic
     // normal del mouse en el mismo sitio (la pagina ignora el segundo si alguna vez llegan los dos).
@@ -462,56 +570,67 @@ namespace MiFondo
         public Gestos()
         {
             proc = Recibir;
-            // Donde esta el monton de avisos (lo dice la pagina): se mira cada medio segundo, fuera del gancho
-            reloj = new System.Threading.Timer(delegate { LeerZona(); }, null, 500, 500);
-            relojRueda = new System.Threading.Timer(delegate { EscribirRueda(); }, null, 40, 40);
+            // Donde esta el fondo (lo dice la pagina cuando cambia): Windows avisa al cambiar el archivo
+            try
+            {
+                File.Delete(Path.Combine(Programa.Datos, "monton-rueda.json"));      // lo usaba la 2.0.8
+                vigiaZona = new FileSystemWatcher(Programa.Datos, "monton-zona.json");
+                vigiaZona.Changed += delegate { LeerZona(); };
+                vigiaZona.Created += delegate { LeerZona(); };
+                vigiaZona.EnableRaisingEvents = true;
+            }
+            catch { }
+            LeerZona();
         }
 
-        // ---------- El monton de avisos (modo reloj): ruedita, touchpad y dedo = subir / bajar ----------
-        readonly System.Threading.Timer reloj;
+        // ---------- Centro de notificaciones (modo reloj): ruedita, touchpad y dedo en cualquier parte del fondo ----------
+        readonly Canal canal = new Canal();
+        FileSystemWatcher vigiaZona;
         readonly string archivoZona = Path.Combine(Programa.Datos, "monton-zona.json");
-        DateTime zonaFecha = DateTime.MinValue;
-        volatile int[] zona;      // x, y, ancho, alto en pixeles de la pantalla; null = no se ve
-        bool dedoEnMonton;
-        // Ruedita, touchpad y dedo sobre el monton: se suman aqui y se apuntan en datos\monton-rueda.json,
-        // que la pagina lee. Asi no hace falta mandar teclas (que irian a la ventana activa, si es otra).
-        long rueda, ruedaEscrita;
-        readonly System.Threading.Timer relojRueda;
-        readonly string archivoRueda = Path.Combine(Programa.Datos, "monton-rueda.json");
-
-        void EscribirRueda()
-        {
-            long r = System.Threading.Interlocked.Read(ref rueda);
-            if (r == ruedaEscrita) return;
-            ruedaEscrita = r;
-            try { File.WriteAllText(archivoRueda, "{\"total\":" + r + "}"); } catch { ruedaEscrita = long.MinValue; }
-        }
+        volatile int[] zona;      // x, y, ancho, alto del fondo en pixeles; null = ahora no se usa (otro modo, editando...)
+        bool dedoEnFondo;
+        DateTime ultimaRueda = DateTime.MinValue;
+        bool esTouchpad, natural = true;
 
         void LeerZona()
         {
-            try
+            for (int i = 0; i < 4; i++)
             {
-                if (!File.Exists(archivoZona)) { zona = null; return; }
-                DateTime f = File.GetLastWriteTimeUtc(archivoZona);
-                // la pagina lo repite cada pocos segundos: si deja de hacerlo (fondo cerrado), ya no cuenta
-                if ((DateTime.UtcNow - f).TotalSeconds > 30) { zona = null; zonaFecha = DateTime.MinValue; return; }
-                if (f == zonaFecha) return;
-                zonaFecha = f;
-                Dictionary<string, object> d = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(archivoZona));
-                int[] z = { Convert.ToInt32(d["x"]), Convert.ToInt32(d["y"]), Convert.ToInt32(d["w"]), Convert.ToInt32(d["h"]) };
-                zona = z[2] > 0 && z[3] > 0 ? z : null;
+                try
+                {
+                    if (!File.Exists(archivoZona)) { zona = null; return; }
+                    Dictionary<string, object> d = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(archivoZona));
+                    int[] z = { Convert.ToInt32(d["x"]), Convert.ToInt32(d["y"]), Convert.ToInt32(d["w"]), Convert.ToInt32(d["h"]) };
+                    zona = z[2] > 0 && z[3] > 0 ? z : null;
+                    return;
+                }
+                catch { Thread.Sleep(60); }     // se estaba escribiendo
             }
-            catch { }
         }
 
-        bool EnMonton(int x, int y)
+        bool EnElFondo(int x, int y)
         {
             int[] z = zona;
-            if (Widgets || z == null) return false;
-            return x >= z[0] && x < z[0] + z[2] && y >= z[1] && y < z[1] + z[3];
+            if (Widgets || z == null || !canal.Conectado) return false;      // sin el fondo escuchando, la ruedita sigue su camino
+            return x >= z[0] && x < z[0] + z[2] && y >= z[1] && y < z[1] + z[3] && SobreElFondo(x, y);
         }
 
-
+        // Ruedita del mouse: hacia arriba = avanzar. Touchpad: dos dedos hacia arriba = avanzar, como en el
+        // iPhone, segun el sentido que la persona tenga puesto en Windows. Se distinguen porque el touchpad
+        // manda trocitos y la ruedita pasos enteros de 120.
+        void Ruedita(int delta)
+        {
+            DateTime ahora = DateTime.Now;
+            if ((ahora - ultimaRueda).TotalMilliseconds > 500)
+            {
+                esTouchpad = false;
+                try { natural = Convert.ToInt32(Microsoft.Win32.Registry.GetValue("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\PrecisionTouchPad", "ScrollDirection", 0) ?? 0) == 0; } catch { natural = true; }
+            }
+            ultimaRueda = ahora;
+            if (delta % 120 != 0) esTouchpad = true;
+            canal.Rueda(esTouchpad && natural ? -delta : delta);
+        }
+        [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
 
         public bool Activo { get { return gancho != IntPtr.Zero; } }
         public bool Widgets;   // touchpad y deslizar el dedo solo pasan paginas en el modo widgets
@@ -540,15 +659,25 @@ namespace MiFondo
             try
             {
                 int m = w.ToInt32();
-                if (codigo >= 0 && (m == 0x0201 || m == 0x0202))
+                if (codigo >= 0 && m == 0x0200)
+                {
+                    // el dedo se mueve: el fondo lo sigue en vivo
+                    if (dedo && dedoEnFondo)
+                    {
+                        DatoRaton d = (DatoRaton)Marshal.PtrToStructure(l, typeof(DatoRaton));
+                        if (((long)d.extra & 0xFFFFFF80L) == 0xFF515780L) canal.Dedo('m', d.x, d.y);
+                    }
+                }
+                else if (codigo >= 0 && (m == 0x0201 || m == 0x0202))
                 {
                     DatoRaton d = (DatoRaton)Marshal.PtrToStructure(l, typeof(DatoRaton));
                     // Windows marca asi el "mouse" que sale de tocar la pantalla
                     bool tactil = ((long)d.extra & 0xFFFFFF80L) == 0xFF515780L;
-                    if (tactil && m == 0x0201) { dedo = SobreElFondo(d.x, d.y); dedoEnMonton = dedo && EnMonton(d.x, d.y); dedoX = d.x; dedoY = d.y; dedoT = DateTime.Now; }
+                    if (tactil && m == 0x0201) { dedo = SobreElFondo(d.x, d.y); dedoEnFondo = dedo && EnElFondo(d.x, d.y); if (dedoEnFondo) canal.Dedo('d', d.x, d.y); dedoX = d.x; dedoY = d.y; dedoT = DateTime.Now; }
                     else if (tactil && m == 0x0202 && dedo)
                     {
                         dedo = false;
+                        if (dedoEnFondo) canal.Dedo('u', d.x, d.y);
                         int dx = d.x - dedoX, dy = d.y - dedoY;
                         int ancho = System.Windows.Forms.Screen.PrimaryScreen.Bounds.Width;
                         double ms = (DateTime.Now - dedoT).TotalMilliseconds;
@@ -557,14 +686,7 @@ namespace MiFondo
                         {
                             int x = d.x, y = d.y;
                             // despues de que Windows termine con el toque
-                            System.Threading.ThreadPool.QueueUserWorkItem(delegate { System.Threading.Thread.Sleep(40); ClicEn(x, y); });
-                        }
-                        else if (dedoEnMonton && Math.Abs(dy) > 30 && Math.Abs(dy) > Math.Abs(dx) * 1.2)
-                        {
-                            // deslizar el dedo arriba/abajo sobre el monton: la lista sigue al dedo
-                            // (un "paso" de ruedita = 6 % del alto de la pantalla)
-                            int alto = System.Windows.Forms.Screen.PrimaryScreen.Bounds.Height;
-                            System.Threading.Interlocked.Add(ref rueda, (long)(dy * 120.0 / (alto * 0.06)));
+                            ThreadPool.QueueUserWorkItem(delegate { Thread.Sleep(40); ClicEn(x, y); });
                         }
                         else if (Widgets && Math.Abs(dx) > ancho * 0.07 && Math.Abs(dx) > Math.Abs(dy) * 1.5 && (DateTime.Now - dedoT).TotalMilliseconds < 1500
                             && Ventanas.EsEscritorio(Ventanas.GetForegroundWindow()))
@@ -576,13 +698,13 @@ namespace MiFondo
                 }
                 else if (codigo >= 0 && (m == 0x020E || m == 0x020A) && !Widgets)
                 {
-                    // Modo reloj: sobre el monton, la ruedita (y el touchpad) suben y bajan por las notificaciones.
-                    // Se la queda Mi fondo: no hace nada mas.
-                    DatoRaton d = (DatoRaton)Marshal.PtrToStructure(l, typeof(DatoRaton));
+                    // Modo reloj: en cualquier parte del fondo, la ruedita (y el touchpad) abre y recorre el centro
+                    // de notificaciones. Se la queda Mi fondo: no hace nada mas. (Con Ctrl, no: cambia los iconos.)
                     // (aunque la ventana activa sea otra: la ruedita va a lo que hay debajo del cursor)
-                    if (EnMonton(d.x, d.y) && SobreElFondo(d.x, d.y))
+                    DatoRaton d = (DatoRaton)Marshal.PtrToStructure(l, typeof(DatoRaton));
+                    if (m == 0x020A && EnElFondo(d.x, d.y) && GetAsyncKeyState(0x11) >= 0)
                     {
-                        if (m == 0x020A) System.Threading.Interlocked.Add(ref rueda, (short)((d.datos >> 16) & 0xFFFF));
+                        Ruedita((short)((d.datos >> 16) & 0xFFFF));
                         return (IntPtr)1;
                     }
                 }

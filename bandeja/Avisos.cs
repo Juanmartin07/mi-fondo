@@ -103,6 +103,8 @@ namespace MiFondo
                 vigiaOrdenes.NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName;
                 FileSystemEventHandler ho = delegate { hilo.BeginInvoke((MethodInvoker)delegate { Ordenes(); }); };
                 vigiaOrdenes.Created += ho; vigiaOrdenes.Changed += ho;
+                // el ayudante la escribe con otro nombre y luego la renombra: sin esto, la orden se quedaba esperando
+                vigiaOrdenes.Renamed += delegate { hilo.BeginInvoke((MethodInvoker)delegate { Ordenes(); }); };
                 vigiaOrdenes.EnableRaisingEvents = true;
             }
             catch { }
